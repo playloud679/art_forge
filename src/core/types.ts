@@ -25,6 +25,14 @@ export interface OpParams {
   multi?: MultiMode
   /** With multi = 'areas': indices (in computeFaces order) of the areas the user chose to machine. */
   areas?: number[]
+  /** Ramp entry (profiles and pockets, closed contours): length in mm along the contour over which the tool descends to each pass. 0 or absent = vertical plunge. */
+  ramp?: number
+  /** Holding tabs (profiles only): count per contour, evenly spaced; 0 or absent = none. */
+  tabs?: number
+  /** Width in mm of the material bridge left by each tab (the tool lifts over width + diameter). */
+  tabWidth?: number
+  /** Height in mm of the tabs above the final depth; only passes deeper than the tab top lift over them. */
+  tabHeight?: number
 }
 
 /** A toolpath as stored in the document: its settings and a snapshot of the vectors it was made from. */

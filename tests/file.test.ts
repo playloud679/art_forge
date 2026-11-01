@@ -79,3 +79,13 @@ test('reset gives an empty, clean document', () => {
   const d = sampleDoc(); d.reset()
   expect(d.shapes).toHaveLength(0); expect(d.toolpaths).toHaveLength(0); expect(d.dirty).toBe(false); expect(d.page).toEqual({ w: 200, h: 150 })
 })
+
+test('ramp and tabs survive save/open; older files without them read as plunge and no tabs', () => {
+  const d = new Doc()
+  d.addToolpath(makeToolpath([box(0, 0, 50, 30)], { ...P, kind: 'profile-out', ramp: 12, tabs: 3, tabWidth: 5, tabHeight: 1.5 }))
+  const p = parseProject(d.toFileText()).toolpaths[0]!.params
+  expect([p.ramp, p.tabs, p.tabWidth, p.tabHeight]).toEqual([12, 3, 5, 1.5])
+  const old = JSON.parse(d.toFileText()); for (const k of ['ramp', 'tabs', 'tabWidth', 'tabHeight']) delete old.toolpaths[0].params[k]
+  const q = parseProject(JSON.stringify(old)).toolpaths[0]!.params
+  expect([q.ramp, q.tabs, q.tabWidth, q.tabHeight]).toEqual([undefined, undefined, undefined, undefined])
+})

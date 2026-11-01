@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-01
+
+### Changed
+- **Allinea**: the reference is now the object selected last (default «Ultimo selezionato», replacing «Primo oggetto»): with two objects the first moves onto the second, with three the first two move onto the third. With a marquee selection the last one is the last drawn. «Selezione» and «Pagina» are unchanged.
+- **Docs/Test**: `docs/modules/ui/shell.md` updated; `VERSION`, `package.json`, README badge set to 0.5.1. Validation: `npm test` 99/99 passed, `npm run build` ok; browser check not run (Chrome extension not connected).
+
+## [0.5.0] - 2026-11-01
+
+### Added
+- **Toolpaths**: «Simulazione» section in Percorsi: the tool runs along the selected toolpaths (or all visible ones) in machining order, leaving the removed material as a tool-wide translucent trace; play/pause, scrub bar, speed 10×–1000×, stop; elapsed / total time and current Z.
+- **Core**: `core/sim` (`simulate`, `toolAt`, `RAPID_FEED`).
+
+### Changed
+- **Toolpaths**: the time estimate now counts plunges at the plunge rate and rapids at 5000 mm/min (before: cutting length at the feed only), shown as m:ss; with no or several toolpaths selected the list also shows the total job time.
+- **Docs/Test**: new `docs/modules/core/sim.md` and `tests/sim.test.ts`; `docs/INDEX.md`, `ui/editor`, `ui/paths-panel`, `ui/shell` docs updated; `VERSION`, `package.json`, README badge set to 0.5.0. Validation: `npm test` 99/99 passed, `npm run build` ok; browser check not run (Chrome extension not connected).
+
+## [0.4.1] - 2026-11-01
+
+### Changed
+- **Assistente**: simpler sidebar. Long instruction paragraphs under Disegna and Modifica vettori moved to the section tooltips; Trasforma, Allinea, Forme and Matrice merged into one «Selezione» section (closed by default) with small sub-headings; the duplicated «Impostazioni per il disegno col mouse» fields removed — mouse drawing now uses the «Crea oggetto 2D» values (polygon sides, star points and radii, rectangle corner radius).
+- **Percorsi**: compact settings — tool in a 2×2 grid, depth / pass / safe Z on one row, ramp and tabs in a «Rampa e ponticelli» sub-section that opens only when needed; the «nuovo percorso» hint moved to the button tooltip.
+- **Docs/Test**: `ui/shell`, `ui/create-panel`, `ui/paths-panel` docs updated; `VERSION`, `package.json`, README badge set to 0.4.1. Validation: `npm test` 92/92 passed, `npm run build` ok; browser check not run (Chrome extension not connected).
+
+## [0.4.0] - 2026-11-01
+
+### Added
+- **Toolpaths**: ramp entry (profiles and pockets): the tool plunges only to the previous pass, descends along the contour over the given length, then cuts a full lap at depth.
+- **Toolpaths**: holding tabs on profiles: count, bridge width and height; passes deeper than the tab top lift over width + Ø, evenly spaced. Shown on the canvas as thick bars.
+
+### Fixed
+- **Toolpaths**: every contour pass now ends with a vertical retract to safe Z. Before, a pocket moved from one ring to the next with a rapid that climbed while moving sideways, through uncut material.
+
+### Notes
+- **File format**: new optional params `ramp`, `tabs`, `tabWidth`, `tabHeight`; older projects open unchanged (plunge, no tabs), `FILE_VERSION` stays 1.
+- **Docs/Test**: `core/types`, `core/file`, `core/toolpath`, `ui/paths-panel`, `ui/editor` docs and `docs/INDEX.md` updated; new `tests/tabs.test.ts`, file round-trip test. Validation: `npm test` 92/92 passed, `npm run build` ok; G-code checked with the Mach2 mm post; browser check not run (Chrome extension not connected).
+
 ## [0.3.1] - 2026-11-01
 
 ### Removed

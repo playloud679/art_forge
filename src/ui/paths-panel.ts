@@ -4,6 +4,7 @@ import { parseCon, runPost } from '../core/post'
 import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, toRuntime } from '../core/toolpaths'
 import { icon } from './icons'
 import { computeFaces, defaultAreas } from '../core/faces'
+import { RAPID_FEED, simulate, toolAt, type Sim } from '../core/sim'
 import type { MultiMode, OpKind, OpParams, Shape, ToolpathDef } from '../core/types'
 import type { Editor } from './editor'
 
@@ -11,14 +12,18 @@ import type { Editor } from './editor'
 const POSTS = import.meta.glob('../postp/*.{con,CON}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const postTexts: Record<string, string> = Object.fromEntries(Object.entries(POSTS).map(([k, v]) => [k.split('/').pop()!, v]))
 
-/** Cutting length (feed + plunge moves) in mm, and the time it takes at the tool's feed rate. */
+const simPaths = (defs: ToolpathDef[]) => defs.map(d => ({ moves: movesOf(d), diameter: d.params.tool.diameter, feed: d.params.tool.feed, plunge: d.params.tool.plunge }))
+/** Minutes as m:ss. */
+const fmt = (min: number) => { const s = Math.round(min * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+
+/** Cutting and rapid length in mm, and the estimated machining time (feed, plunge and rapid rates). */
 function stats(t: ToolpathDef) {
   const m = movesOf(t); let cut = 0, rapid = 0
   for (let i = 1; i < m.length; i++) {
     const a = m[i - 1]!, b = m[i]!, d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
     if (b.kind === 'rapid') rapid += d; else cut += d
   }
-  return { moves: m.length, cut, rapid, minutes: t.params.tool.feed > 0 ? cut / t.params.tool.feed : 0 }
+  return { moves: m.length, cut, rapid, minutes: simulate(simPaths([t])).total }
 }
 
 export function mountPathsPanel(doc: Doc, ed: Editor) {
@@ -50,10 +55,20 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     pocket: 'Con una figura dentro l’altra la tasca lavora l’area tra le due.',
     profile: 'Con una figura dentro l’altra il profilo segue il bordo esterno e quello interno (area tra le due); altrimenti ogni figura a sé.',
   }
+  /** Tabs only for profiles; their width and height only once there is at least one tab. */
+  function showTabs() {
+    const prof = val('kind').startsWith('profile'), on = prof && num('tabs') >= 1
+    $('ltabs').hidden = !prof; $('ltabw').parentElement!.hidden = !on
+  }
+  $('tabs').addEventListener('input', showTabs)
   function setKind(k: OpKind) {
     $<HTMLInputElement>('kind').value = k
     grid.querySelectorAll<HTMLButtonElement>('.op').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) })
     $('lstep').hidden = k !== 'pocket'
+    // drilling has neither ramp nor tabs; a pocket only has the ramp
+    $('tpextra').hidden = k === 'drill'
+    $('tpextrat').textContent = k === 'pocket' ? 'Rampa' : 'Rampa e ponticelli'
+    showTabs()
     $('lmulti').hidden = k === 'drill'; $('multihint').hidden = k === 'drill'
     const m = $<HTMLSelectElement>('multi').value
     $('multihint').textContent = m === 'auto' ? MULTI_HINT[k === 'pocket' ? 'pocket' : 'profile']! : m === 'areas' ? MULTI_HINT.areas! : ''
@@ -91,17 +106,29 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   setKind('profile-out')
 
   function params(): OpParams {
+    const k = val('kind') as OpKind
     return {
       kind: val('kind') as OpParams['kind'],
       tool: { name: val('tooln'), diameter: num('dia'), spindle: num('rpm'), feed: num('feed'), plunge: num('plunge') },
       depth: num('depth'), passDepth: num('pass'), safeZ: num('safe'), stepover: num('step') / 100, multi: val('multi') as MultiMode, areas: val('multi') === 'areas' && picked ? [...picked] : undefined,
+      ramp: k !== 'drill' && num('ramp') > 0 ? num('ramp') : undefined,
+      ...(k.startsWith('profile') && Math.floor(num('tabs')) >= 1 ? { tabs: Math.floor(num('tabs')), tabWidth: num('tabw'), tabHeight: num('tabh') } : {}),
     }
+  }
+  /** Why these settings cannot make a toolpath, or '' when they can. */
+  function invalid(p: OpParams): string {
+    if (p.tool.diameter <= 0 || p.depth <= 0 || p.passDepth <= 0) return 'Diametro, profondità e passata devono essere positivi'
+    if (p.tabs && !(p.tabWidth! > 0 && p.tabHeight! > 0)) return 'Larghezza e altezza dei ponticelli devono essere positive'
+    if (p.tabs && p.tabHeight! >= p.depth) return 'I ponticelli devono essere più bassi della profondità'
+    return ''
   }
   function fill(t: ToolpathDef) {
     const p = t.params
     $<HTMLInputElement>('tname').value = t.name; $<HTMLInputElement>('tooln').value = p.tool.name
     $<HTMLSelectElement>('multi').value = p.multi ?? 'auto'; picked = p.areas ? [...p.areas] : null; setKind(p.kind)
-    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['feed', p.tool.feed], ['plunge', p.tool.plunge], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['feed', p.tool.feed], ['plunge', p.tool.plunge], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabs', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    showTabs()
+    if (p.ramp || p.tabs) $<HTMLDetailsElement>('tpextra').open = true   // show the extras this toolpath uses
   }
 
   function render() {
@@ -131,8 +158,9 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     $<HTMLButtonElement>('tpdl').disabled = !doc.toolpaths.length
     if (n === 1) {
       const s = stats(sel1[0]!)
-      info.textContent = `${s.moves} movimenti · taglio ${s.cut.toFixed(1)} mm · rapidi ${s.rapid.toFixed(1)} mm · circa ${s.minutes < 1 ? (s.minutes * 60).toFixed(0) + ' s' : s.minutes.toFixed(1) + ' min'}`
-    } else info.textContent = `${doc.toolpaths.length} percorsi${n > 1 ? ` · ${n} selezionati` : ''}`
+      info.textContent = `${s.moves} movimenti · taglio ${s.cut.toFixed(1)} mm · rapidi ${s.rapid.toFixed(1)} mm · circa ${fmt(s.minutes)}`
+    } else info.textContent = `${doc.toolpaths.length} percorsi${n > 1 ? ` · ${n} selezionati` : ''}${doc.toolpaths.length ? ` · circa ${fmt(simulate(simPaths(n ? sel1 : doc.toolpaths)).total)}` : ''}`
+    if (sim) { simBuild(); simShow() }   // keep a running simulation on the current toolpaths
     // load the settings of a single selected toolpath into the form, but only when the selection changes
     const key = doc.tpSel.join(',')
     if (key !== lastSel) { lastSel = key; if (n === 1) fill(sel1[0]!) }
@@ -145,7 +173,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   function create() {
     const src = doc.selection.length ? doc.selected : doc.shapes
     if (!src.length) return say('Non ci sono vettori: disegna o seleziona qualcosa')
-    const p = params(); if (p.tool.diameter <= 0 || p.depth <= 0 || p.passDepth <= 0) return say('Diametro, profondità e passata devono essere positivi')
+    const p = params(), bad = invalid(p); if (bad) return say(bad)
     if (p.multi === 'areas') {
       if (!picked || keyOf(src) !== pickKey) return say('Prima scegli le aree con «Scegli aree…» (la selezione è cambiata).')
       if (!picked.length) return say('Nessuna area scelta: premi Tab e poi Spazio sull’area da lavorare.')
@@ -165,7 +193,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   }
   function update() {
     const defs = doc.selectedPaths; if (!defs.length) return
-    const p = params(); if (p.tool.diameter <= 0 || p.depth <= 0 || p.passDepth <= 0) return say('Diametro, profondità e passata devono essere positivi')
+    const p = params(), bad = invalid(p); if (bad) return say(bad)
     const resrc = $<HTMLInputElement>('tpresrc').checked
     if (resrc && !doc.selection.length) return say('Seleziona dei vettori per ricalcolare da essi')
     // replace (never mutate) so the cached moves are recomputed
@@ -205,6 +233,42 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     const nt = new Set(rt.map(t => t.tool.number)).size
     say(`G-code: ${defs.length} ${defs.length === 1 ? 'percorso' : 'percorsi'}, ${nt} ${nt === 1 ? 'utensile' : 'utensili'}, ${gcode.split(/\r?\n/).length - 1} righe`)
   }
+
+  // ---- simulation: the selected toolpaths (or all visible ones) in list order ----
+  let sim: Sim | null = null, time = 0, playing = false, last = 0
+  const bar = $<HTMLInputElement>('simbar'), play = $('simplay'), simInfo = $('siminfo')
+  /** (Re)build the timeline; false when there is nothing to simulate. */
+  function simBuild() {
+    const defs = doc.toolpaths.filter(t => doc.tpSel.length ? doc.tpSel.includes(t.id) : t.visible)
+    sim = defs.length ? simulate(simPaths(defs)) : null
+    if (!sim) playing = false; else time = Math.min(time, sim.total)
+    return !!sim
+  }
+  function simShow() {
+    ed.sim = sim ? { s: sim, time } : null; ed.render()
+    play.textContent = playing ? '❚❚ Pausa' : '▶ Avvia'
+    bar.value = String(sim && sim.total > 0 ? Math.round(time / sim.total * 1000) : 0)
+    const at = sim && toolAt(sim, time)
+    simInfo.textContent = sim ? `${fmt(time)} / ${fmt(sim.total)} · Z ${at ? at.pos.z.toFixed(2) : '–'}` : `Tempi stimati con rapidi a ${RAPID_FEED} mm/min.`
+  }
+  function tick(now: number) {
+    if (!playing || !sim) return
+    time = Math.min(sim.total, time + (now - last) / 60000 * num('simspeed')); last = now
+    if (time >= sim.total) playing = false
+    simShow(); if (playing) requestAnimationFrame(tick)
+  }
+  play.addEventListener('click', () => {
+    if (playing) { playing = false; return simShow() }
+    if (!sim && !simBuild()) return say('Crea almeno un percorso')
+    if (time >= sim!.total) time = 0   // replay from the start
+    playing = true; last = performance.now(); simShow(); requestAnimationFrame(tick)
+  })
+  $('simstop').addEventListener('click', () => { playing = false; sim = null; time = 0; simShow() })
+  bar.addEventListener('input', () => {
+    if (!sim && !simBuild()) return say('Crea almeno un percorso')
+    time = sim!.total * +bar.value / 1000; simShow()
+  })
+  simShow()
 
   $('tpcreate').addEventListener('click', create)
   $('tpupdate').addEventListener('click', update)

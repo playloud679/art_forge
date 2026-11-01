@@ -166,6 +166,21 @@ export function mountCreatePanel(doc: Doc, ed: Editor) {
   }
   const values = (): V => (store[kind.id] ??= Object.fromEntries(kind.fields.map(f => [f.id, typeof f.value === 'function' ? f.value(doc) : f.value])))
 
+  // Mouse drawing uses this panel's settings (sides, star points and radii, corner radius): one place to set them.
+  const fieldOf = (k: string, f: string): number => {
+    const v = store[k]?.[f]; if (v !== undefined) return Number(v)
+    const d = KINDS.find(x => x.id === k)!.fields.find(x => x.id === f)!.value
+    return Number(typeof d === 'function' ? d(doc) : d)
+  }
+  function syncMouse() {
+    ed.polySides = Math.max(3, Math.round(fieldOf('polygon', 'sides')))
+    ed.starPoints = Math.max(3, Math.round(fieldOf('star', 'pts')))
+    const ro = fieldOf('star', 'ro'), ri = fieldOf('star', 'ri')
+    ed.starRatio = ro > 0 && ri > 0 ? Math.min(0.95, Math.max(0.05, ri / ro)) : 0.45
+    ed.cornerRadius = fieldOf('rect', 'radius')
+  }
+  syncMouse()
+
   function build() {
     const v = values()
     box.replaceChildren()
@@ -201,7 +216,7 @@ export function mountCreatePanel(doc: Doc, ed: Editor) {
         previewOn = true
         if (f.id === 'cx' || f.id === 'cy') positioned = true   // typing the centre is an explicit position too
         if (f.kind === 'select' || f.kind === 'check') build()   // labels / visible fields may change
-        refresh()
+        syncMouse(); refresh()
       })
       inp.addEventListener('keydown', e => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); create() } })
       if (f.kind !== 'check') l.append(inp)

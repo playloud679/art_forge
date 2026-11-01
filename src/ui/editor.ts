@@ -7,6 +7,7 @@ import { boxTarget, centerBox, polarTarget, roundStep } from '../core/entry'
 import { DataEntry, type EntryField } from './entry'
 import { arcDims, bboxDims, circleDims, ellipseDims, polygonDims, polylineDims, rectDims, starDims, type Dim } from '../core/dims'
 import type { Move, Pt, Shape } from '../core/types'
+import { toolAt, type Sim } from '../core/sim'
 
 export type Tool = 'select' | 'node' | 'polyline' | 'rect' | 'rectc' | 'circle' | 'ellipse' | 'polygon' | 'star' | 'arc' | 'fillet' | 'chamfer' | 'offset'
 type Drag =
@@ -86,6 +87,8 @@ export class Editor {
   showDims = true
   private created: { ids: number[]; sig: string; dims: Dim[] } | null = null
   pathProvider: () => { moves: Move[]; selected: boolean }[] = () => []
+  /** Simulation shown on the canvas: the material removed up to `time` and the tool at that moment (set by the paths panel). */
+  sim: { s: Sim; time: number } | null = null
   /** Return true when the Delete key was consumed elsewhere (e.g. to delete toolpaths). */
   onDeleteKey: () => boolean = () => false
   onTool: (t: Tool) => void = () => {}
@@ -885,6 +888,7 @@ export class Editor {
     for (const s of this.doc.shapes) {
       path(s.pts, s.closed); ctx.lineWidth = selSet.has(s.id) ? 2 : 1.2; ctx.strokeStyle = selSet.has(s.id) ? sel_ : (s.color ?? fg); ctx.stroke()
     }
+    if (this.sim) this.drawSim(this.sim.s, this.sim.time, cut)
     // toolpaths: cutting moves solid, selected ones heavier with their rapid moves dotted
     for (const tp of this.pathProvider()) {
       ctx.strokeStyle = tp.selected ? this.css('--hl') : cut; ctx.lineWidth = tp.selected ? 2.2 : 1; ctx.beginPath(); let pen = false
@@ -894,6 +898,17 @@ export class Editor {
         else if (!pen) { ctx.moveTo(s.x, s.y); pen = true } else ctx.lineTo(s.x, s.y)
       }
       ctx.stroke()
+      // tabs: the stretch between a vertical lift and the vertical drop that follows, drawn as a thick bar over the contour
+      ctx.save(); ctx.lineWidth = tp.selected ? 6 : 4; ctx.lineCap = 'butt'; ctx.beginPath()
+      let tab = false
+      for (let i = 1; i < tp.moves.length; i++) {
+        const a = tp.moves[i - 1]!, b = tp.moves[i]!, still = a.x === b.x && a.y === b.y
+        if (b.kind === 'rapid') tab = false
+        else if (still && b.z > a.z) tab = true
+        else if (still && b.z < a.z) tab = false
+        else if (tab) { const p = this.w2s(a), q = this.w2s(b); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y) }
+      }
+      ctx.stroke(); ctx.restore()
       if (tp.selected) {
         ctx.save(); ctx.setLineDash([2, 3]); ctx.strokeStyle = this.css('--shadow'); ctx.lineWidth = 1; ctx.beginPath()
         for (let i = 1; i < tp.moves.length; i++) {
@@ -993,6 +1008,30 @@ export class Editor {
     this.updateEntry()
   }
   /** mm rulers along the top and left edges, with a marker line at the cursor (as in ArtCAM's 2D view). */
+  /** Material removed so far: every move below the surface (z < 0) stroked as wide as the tool; then the tool itself. */
+  private drawSim(s: Sim, time: number, color: string) {
+    const at = toolAt(s, time); if (!at) return
+    const ctx = this.ctx
+    ctx.save(); ctx.globalAlpha = 0.3; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    for (let k = 0; k <= at.k; k++) {
+      const p = s.paths[k]!, m = p.moves, n = k < at.k ? m.length - 1 : at.i
+      ctx.lineWidth = Math.max(1, p.diameter * this.scale); ctx.beginPath(); let pen = false
+      for (let i = 1; i <= n; i++) {
+        const a = m[i - 1]!, b = k === at.k && i === at.i ? at.pos : m[i]!
+        if (Math.min(a.z, b.z) >= 0) { pen = false; continue }
+        const q = this.w2s(b)
+        if (!pen) { const o = this.w2s(a); ctx.moveTo(o.x, o.y); pen = true }
+        ctx.lineTo(q.x + 0.01, q.y)   // a zero-length segment (a plunge) still draws a round dot
+      }
+      ctx.stroke()
+    }
+    const p = this.w2s(at.pos), r = Math.max(3, s.paths[at.k]!.diameter * this.scale / 2)
+    ctx.globalAlpha = 1; ctx.lineWidth = 1.5; ctx.strokeStyle = this.css('--fg'); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
+    if (at.pos.z < 0) { ctx.fillStyle = this.css('--hl'); ctx.globalAlpha = 0.6; ctx.fill(); ctx.globalAlpha = 1 }
+    ctx.stroke(); ctx.beginPath(); ctx.moveTo(p.x - r - 4, p.y); ctx.lineTo(p.x + r + 4, p.y); ctx.moveTo(p.x, p.y - r - 4); ctx.lineTo(p.x, p.y + r + 4); ctx.stroke()
+    ctx.restore()
+  }
+
   private drawRulers(w: number, h: number) {
     const ctx = this.ctx, T = RULER_PX, face = this.css('--ruler'), ink = this.css('--fg'), edge = this.css('--shadow')
     ctx.save()

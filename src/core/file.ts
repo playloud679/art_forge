@@ -40,6 +40,8 @@ function cleanShape(o: any): Shape | null {
   return s
 }
 
+const opt = (v: unknown) => (isNum(v) && v > 0 ? v : undefined)
+
 function cleanParams(o: any): OpParams {
   const t = o?.tool ?? {}
   return {
@@ -48,6 +50,8 @@ function cleanParams(o: any): OpParams {
     depth: pos(o?.depth, 3), passDepth: pos(o?.passDepth, 3), safeZ: isNum(o?.safeZ) ? o.safeZ : 5, stepover: pos(o?.stepover, 0.4),
     multi: MULTI.includes(o?.multi) ? o.multi : undefined,
     areas: Array.isArray(o?.areas) ? o.areas.filter((i: unknown) => Number.isInteger(i) && (i as number) >= 0) : undefined,
+    // ramp and tabs: optional, absent in files written before 0.4.0 (= plunge, no tabs)
+    ramp: opt(o?.ramp), tabs: Number.isInteger(o?.tabs) && o.tabs > 0 ? o.tabs : undefined, tabWidth: opt(o?.tabWidth), tabHeight: opt(o?.tabHeight),
   }
 }
 

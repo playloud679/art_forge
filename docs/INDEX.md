@@ -12,7 +12,8 @@ Source-to-doc map (GOLDEN_STD §0). Read the module doc before the source.
 | dims | `dims.ts` | [core/dims](modules/core/dims.md) | `dims` |
 | entry | `entry.ts` | [core/entry](modules/core/entry.md) | `entry` |
 | faces | `faces.ts` | [core/faces](modules/core/faces.md) | `faces` |
-| toolpath | `toolpath.ts`, `toolpaths.ts` | [core/toolpath](modules/core/toolpath.md) | `core`, `faces`, `toolpaths` |
+| toolpath | `toolpath.ts`, `toolpaths.ts` | [core/toolpath](modules/core/toolpath.md) | `core`, `faces`, `toolpaths`, `tabs` |
+| sim | `sim.ts` | [core/sim](modules/core/sim.md) | `sim` |
 | post | `post.ts`, `../postp/*.con` | [core/post](modules/core/post.md) | `core`, `toolpaths` |
 | file | `file.ts` | [core/file](modules/core/file.md) | `file` |
 | doc | `doc.ts` | [core/doc](modules/core/doc.md) | `file`, `ops`, `toolpaths` |

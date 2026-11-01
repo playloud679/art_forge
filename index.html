@@ -73,9 +73,10 @@ summary{cursor:pointer;font-weight:bold;font-size:12px;padding:3px 0}
 .c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
 label{display:flex;align-items:center;gap:6px;color:var(--txt)}
 label input:not([type=checkbox]):not([type=radio]){flex:1;min-width:0}
-input[type=checkbox],input[type=radio]{accent-color:var(--hl);width:auto;box-shadow:none;background:none;padding:0;margin:0}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--hl);width:auto;box-shadow:none;background:none;padding:0;margin:0}
 input,select,textarea{font:inherit;color:var(--txt);background:var(--field);border:0;box-shadow:var(--sunken);padding:3px 4px;border-radius:0}
 select{padding:2px 2px}
+input[type=range]{width:100%;margin:4px 0}
 input:disabled{background:var(--face);color:var(--shadow)}
 input[type=number]{width:100%}
 button{font:inherit;color:var(--txt);border:0;border-radius:0}
@@ -113,13 +114,11 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
  </div>
  <div id="tabbody">
  <div class="tab" data-tab="assist">
- <details open><summary>Disegna</summary>
+ <details open><summary title="Clic 1: posizione; poi un clic per ogni misura (e uno per l’angolo). Puoi scrivere il valore e premere Invio; Esc annulla. Trascina per disegnare a mano.">Disegna</summary>
   <div id="drawgrid" class="row c3"></div>
-  <div class="hint">Scegli una forma. <b>Clic 1</b>: posizione (sulla griglia da 1 mm); poi <b>un clic per ogni misura</b> e, se la forma ha un angolo, uno per l’angolo. Puoi anche scrivere il valore e premere Invio; Esc annulla. <b>Trascina</b> per disegnare a mano.</div>
  </details>
- <details open><summary>Modifica vettori</summary>
+ <details open><summary title="Raccordo e smusso: clicca uno spigolo. Offset: clicca una figura (dentro = interno, fuori vicino al bordo = esterno). Raggio e distanze nel riquadro «Crea oggetto 2D».">Modifica vettori</summary>
   <div id="editgrid" class="row c3"></div>
-  <div class="hint">Raccordo e smusso: clicca uno <b>spigolo</b>. Offset: clicca una <b>figura</b> (dentro = interno, fuori vicino al bordo = esterno). Raggio e distanze sono nel riquadro sotto.</div>
  </details>
  <details open id="csec"><summary>Crea oggetto 2D</summary>
   <select id="ckind" style="width:100%"></select>
@@ -134,32 +133,25 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
   <div class="right"><button class="pri" id="ccreate">Crea</button><button class="b" id="cclose">Chiudi</button></div>
   <div class="hint" id="cmsg"></div>
  </details>
- <details><summary>Trasforma</summary>
+ <details><summary>Selezione</summary>
+  <div class="settings">Trasforma</div>
   <div class="row c2"><label>X<input id="px" type="number" step="0.1"></label><label>Y<input id="py" type="number" step="0.1"></label></div>
   <div class="row c2"><label>L<input id="pw" type="number" step="0.1" min="0"></label><label>A<input id="ph" type="number" step="0.1" min="0"></label></div>
   <label><input id="lock" type="checkbox" checked>Proporzioni bloccate</label>
   <div class="row c2"><label>Angolo<input id="ang" type="number" value="90"></label><button class="b" data-ic="rotate" id="rot">Ruota</button></div>
   <div class="row c3"><button class="b" data-ic="flipH" id="flipH" title="Specchia orizzontalmente">Orizz.</button><button class="b" data-ic="flipV" id="flipV" title="Specchia verticalmente">Vert.</button><button class="b" data-ic="dup" id="dup">Duplica</button></div>
- </details>
- <details><summary>Allinea</summary>
-  <label>Rispetto a<select id="aref"><option value="sel">Selezione</option><option value="first">Primo oggetto</option><option value="page">Pagina</option></select></label>
+  <div class="settings">Allinea</div>
+  <label>Rispetto a<select id="aref" title="Con «Ultimo selezionato» gli altri oggetti si allineano all’ultimo cliccato, che resta fermo"><option value="last">Ultimo selezionato</option><option value="sel">Selezione</option><option value="page">Pagina</option></select></label>
   <div class="row c3">
    <button class="b" data-ic="al-left" data-al="left">Sinistra</button><button class="b" data-ic="al-hcenter" data-al="hcenter">Centro O</button><button class="b" data-ic="al-right" data-al="right">Destra</button>
    <button class="b" data-ic="al-top" data-al="top">Alto</button><button class="b" data-ic="al-vcenter" data-al="vcenter">Centro V</button><button class="b" data-ic="al-bottom" data-al="bottom">Basso</button>
   </div>
-  <div class="hint">Distribuisci (3+ oggetti)</div>
+  <div class="settings">Distribuisci (3+ oggetti)</div>
   <div class="row c2"><button class="b" data-ic="di-h-centers" data-di="h-centers" title="Centri orizzontali">Centri O</button><button class="b" data-ic="di-h-gaps" data-di="h-gaps" title="Spazi orizzontali">Spazi O</button><button class="b" data-ic="di-v-centers" data-di="v-centers" title="Centri verticali">Centri V</button><button class="b" data-ic="di-v-gaps" data-di="v-gaps" title="Spazi verticali">Spazi V</button></div>
- </details>
- <details><summary>Forme</summary>
+  <div class="settings">Forme</div>
   <div class="row c2"><button class="b" data-ic="union" data-bo="union">Unisci</button><button class="b" data-ic="subtract" data-bo="subtract">Sottrai</button><button class="b" data-ic="intersect" data-bo="intersect">Interseca</button><button class="b" data-ic="xor" data-bo="xor">Esclusivo</button></div>
   <div class="row c3"><button class="b" data-ic="join" id="join">Congiungi</button><button class="b" data-ic="close" id="close">Chiudi/Apri</button><button class="b" data-ic="rev" id="rev">Inverti</button></div>
-  <div class="hint">Impostazioni per il disegno col mouse</div>
-  <label>Lati poligono<input id="sides" type="number" value="6" min="3" max="64"></label>
-  <label>Punte stella<input id="spts" type="number" value="5" min="3" max="64"></label>
-  <label>Raggio int. stella<input id="srat" type="number" value="0.45" min="0.05" max="0.95" step="0.05"></label>
-  <label>Raggio angoli rett.<input id="crad" type="number" value="0" min="0" step="0.5"></label>
- </details>
- <details><summary>Matrice</summary>
+  <div class="settings">Matrice</div>
   <div class="row c2"><label>Col.<input id="anx" type="number" value="3" min="1"></label><label>Righe<input id="any" type="number" value="2" min="1"></label></div>
   <div class="row c2"><label>Δx<input id="adx" type="number" value="20"></label><label>Δy<input id="ady" type="number" value="20"></label></div>
   <button class="b" id="arect" style="width:100%">Matrice rettangolare</button>
@@ -195,26 +187,32 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
   <div class="row c4"><button class="b" id="tpup" title="Sposta in su (ordine di lavorazione)">▲ Su</button><button class="b" id="tpdown" title="Sposta in giù">▼ Giù</button><button class="b" id="tpdup">Duplica</button><button class="b" id="tpdel" title="Elimina (Canc)">Elimina</button></div>
   <div class="hint" id="tpinfo"></div>
  </details>
+ <details open><summary title="L’utensile percorre i percorsi selezionati (o tutti quelli visibili) e mostra il materiale asportato">Simulazione</summary>
+  <input id="simbar" type="range" min="0" max="1000" value="0" aria-label="Avanzamento della simulazione">
+  <div class="row c3"><button class="b" id="simplay">▶ Avvia</button><button class="b" id="simstop" title="Chiudi la simulazione">■ Stop</button><select id="simspeed" title="Velocità rispetto al tempo reale" aria-label="Velocità"><option value="10">10×</option><option value="50" selected>50×</option><option value="200">200×</option><option value="1000">1000×</option></select></div>
+  <div class="hint" id="siminfo"></div>
+ </details>
  <details open><summary>Impostazioni percorso</summary>
   <label>Nome<input id="tname" type="text" placeholder="automatico"></label>
-  <div class="hint">Lavorazioni 2D</div>
   <div id="opgrid" class="opgrid" role="radiogroup" aria-label="Lavorazione"></div>
   <input type="hidden" id="kind" value="profile-out">
   <label id="lmulti">Più figure<select id="multi"><option value="auto">Area tra le figure</option><option value="separate">Ogni figura a sé</option><option value="intersect">Intersezione</option><option value="union">Unione</option><option value="evenodd">Pari/dispari (isole)</option><option value="areas">Scegli aree (Tab)</option></select></label>
   <div class="hint" id="multihint"></div>
   <button type="button" class="b" id="tpareas" hidden style="width:100%;margin-bottom:6px">Scegli aree… (Tab)</button>
-  <label>Utensile<input id="tooln" type="text" placeholder="es. Fresa Ø6"></label>
-  <label>Ø utensile<input id="dia" type="number" value="6" step="0.1"></label>
-  <label>Giri/min<input id="rpm" type="number" value="12000"></label>
-  <label>Avanzamento<input id="feed" type="number" value="1000"></label>
-  <label>Tuffo<input id="plunge" type="number" value="300"></label>
-  <label>Profondità<input id="depth" type="number" value="6" step="0.5"></label>
-  <label>Passata<input id="pass" type="number" value="3" step="0.5"></label>
-  <label>Z sicura<input id="safe" type="number" value="5"></label>
+  <div class="settings">Utensile</div>
+  <input id="tooln" type="text" placeholder="Nome, es. Fresa Ø6" style="width:100%" aria-label="Nome utensile">
+  <div class="row c2"><label title="Diametro utensile (mm)">Ø<input id="dia" type="number" value="6" step="0.1"></label><label title="Giri al minuto">Giri<input id="rpm" type="number" value="12000"></label></div>
+  <div class="row c2"><label title="Avanzamento (mm/min)">Avanz.<input id="feed" type="number" value="1000"></label><label title="Velocità di tuffo (mm/min)">Tuffo<input id="plunge" type="number" value="300"></label></div>
+  <div class="settings">Profondità (mm)</div>
+  <div class="row c3"><label title="Profondità finale">Tot.<input id="depth" type="number" value="6" step="0.5"></label><label title="Profondità di ogni passata">Pass.<input id="pass" type="number" value="3" step="0.5"></label><label title="Z sicura per gli spostamenti">Z sic.<input id="safe" type="number" value="5"></label></div>
   <label id="lstep">Stepover %<input id="step" type="number" value="40"></label>
-  <div class="hint">Un nuovo percorso usa i vettori selezionati, o tutti se non c’è selezione.</div>
+  <details id="tpextra"><summary id="tpextrat">Rampa e ponticelli</summary>
+   <label id="lramp" title="Lunghezza lungo il contorno su cui l’utensile scende in diagonale a ogni passata (0 = tuffo verticale)">Rampa (mm)<input id="ramp" type="number" value="0" min="0" step="1"></label>
+   <label id="ltabs" title="Ponti di materiale che tengono il pezzo attaccato alla lastra (0 = nessuno)">Ponticelli<input id="tabs" type="number" value="0" min="0" step="1"></label>
+   <div class="row c2"><label id="ltabw" title="Larghezza del ponte di materiale (mm)">Largh.<input id="tabw" type="number" value="6" min="0" step="0.5"></label><label id="ltabh" title="Altezza del ponte sopra il fondo del taglio (mm)">Alt.<input id="tabh" type="number" value="2" min="0" step="0.5"></label></div>
+  </details>
   <label><input id="tpresrc" type="checkbox">Aggiorna usando i vettori selezionati</label>
-  <div class="row c2"><button class="pri" id="tpcreate">Crea percorso</button><button class="b" id="tpupdate" title="Applica queste impostazioni ai percorsi selezionati">Aggiorna selezionato</button></div>
+  <div class="row c2"><button class="pri" id="tpcreate" title="Usa i vettori selezionati, o tutti se non c’è selezione">Crea percorso</button><button class="b" id="tpupdate" title="Applica queste impostazioni ai percorsi selezionati">Aggiorna selezionato</button></div>
   <div class="hint" id="tpmsg"></div>
  </details>
  <details open><summary>G-code</summary>

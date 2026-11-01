@@ -94,9 +94,10 @@ $('dup').addEventListener('click', () => { doc.checkpoint(); doc.duplicate(); do
 document.querySelectorAll<HTMLButtonElement>('[data-al]').forEach(b => b.addEventListener('click', () => {
   const mode = b.dataset.al as AlignMode, ref = $<HTMLSelectElement>('aref').value
   act(s => {
-    const box = ref === 'page' ? { x0: 0, y0: 0, x1: doc.page.w, y1: doc.page.h } : ref === 'first' ? bboxOf([s[0]!])! : bboxOf(s)!
+    // 'last': the object selected last (selection keeps click order) is the reference and stays put; the others move
+    const k = s.length - 1, box = ref === 'page' ? { x0: 0, y0: 0, x1: doc.page.w, y1: doc.page.h } : ref === 'last' ? bboxOf([s[k]!])! : bboxOf(s)!
     const out = align(s, mode, box)
-    if (ref === 'first') out[0] = s[0]!   // key object stays put
+    if (ref === 'last') out[k] = s[k]!
     return out
   }, ref === 'page' ? 1 : 2)
 }))
@@ -110,10 +111,6 @@ document.querySelectorAll<HTMLButtonElement>('[data-bo]').forEach(b => b.addEven
 $('join').addEventListener('click', () => act(s => join(s), 2))
 $('close').addEventListener('click', () => act(s => s.map(x => ({ ...x, closed: !x.closed && x.pts.length > 2 ? true : false }))))
 $('rev').addEventListener('click', () => act(s => s.map(reverse)))
-$('sides').addEventListener('change', () => { ed.polySides = Math.max(3, num('sides') | 0) })
-$('spts').addEventListener('change', () => { ed.starPoints = Math.max(3, num('spts') | 0) })
-$('srat').addEventListener('change', () => { ed.starRatio = Math.min(0.95, Math.max(0.05, num('srat'))) })
-$('crad').addEventListener('change', () => { ed.cornerRadius = Math.max(0, num('crad')) })
 $('arect').addEventListener('click', () => act(s => [...s, ...rectArray(s, Math.max(1, num('anx') | 0), Math.max(1, num('any') | 0), num('adx'), num('ady'))]))
 $('apol').addEventListener('click', () => act(s => [...s, ...polarArray(s, { x: doc.page.w / 2, y: doc.page.h / 2 }, Math.max(2, num('apn') | 0), num('apd'))]))
 

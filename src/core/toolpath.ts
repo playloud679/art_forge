@@ -1,6 +1,6 @@
 // Docs: docs/modules/core/toolpath.md
 import ClipperLib from 'clipper-lib'
-import type { Move, OpParams, Poly, Shape, Toolpath } from './types'
+import type { Move, OpParams, Poly, Pt, Shape, Toolpath } from './types'
 import { computeFaces, defaultAreas } from './faces'
 
 const SCALE = 1000
@@ -27,15 +27,75 @@ export function depthLevels(depth: number, pass: number): number[] {
   return Array.from({ length: n }, (_, i) => -Math.min(depth, (i + 1) * (depth / n)))
 }
 
-function ringMoves(ring: Poly, z: number, p: OpParams, closed: boolean): Move[] {
-  const first = ring[0]!
-  const m: Move[] = [
-    { kind: 'rapid', x: first.x, y: first.y, z: p.safeZ },
-    { kind: 'plunge', x: first.x, y: first.y, z },
-  ]
-  for (const q of ring.slice(1)) m.push({ kind: 'feed', x: q.x, y: q.y, z })
-  if (closed) m.push({ kind: 'feed', x: first.x, y: first.y, z })
+/** Extras of one pass around a contour: ramp entry from zTop, and the tabs' Z (tab intervals are in mm along the contour). */
+export interface RingOpts { zTop: number; ramp: number; tabs: [number, number][]; tabZ: number }
+const NO_EXTRAS: RingOpts = { zTop: 0, ramp: 0, tabs: [], tabZ: 0 }
+
+/**
+ * One pass at depth z around a contour, walked by arc length s. A closed contour with a ramp descends from zTop to z over
+ * s ∈ [0, ramp], then runs a full lap s ∈ [ramp, ramp + L] (which re-cuts the ramped stretch at full depth). Inside a tab
+ * interval Z is held at tabZ when the pass is deeper; the lift and the drop are vertical moves at the tab edges.
+ * Without ramp and tabs the moves are: rapid over the start, plunge, one feed per vertex (back to the start if closed),
+ * vertical retract to safeZ.
+ */
+function ringMoves(ring: Poly, z: number, p: OpParams, closed: boolean, o: RingOpts = NO_EXTRAS): Move[] {
+  const P = closed ? [...ring, ring[0]!] : ring
+  const cum = [0]
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1]! + Math.hypot(P[i]!.x - P[i - 1]!.x, P[i]!.y - P[i - 1]!.y))
+  const L = cum[cum.length - 1]!
+  const ramp = closed && L > 0 ? Math.min(Math.max(0, o.ramp), L) : 0
+  const end = ramp + L
+  const wrap = (s: number) => (closed && L > 0 ? s - Math.floor(s / L) * L : Math.min(s, L))
+  let seg = 0
+  const at = (s: number): Pt => {             // breakpoints come in increasing s, so the segment search only moves forward (wraps once)
+    const t = wrap(s)
+    if (t < cum[seg]!) seg = 0
+    while (seg < cum.length - 2 && cum[seg + 1]! < t) seg++
+    const a = P[seg]!, b = P[seg + 1] ?? a, len = cum[seg + 1]! - cum[seg]!, f = len > 0 ? (t - cum[seg]!) / len : 0
+    return f === 0 ? a : f === 1 ? b : { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y) }
+  }
+  // Z just before (side −1) or just after (side +1) the point at s
+  const zAt = (s: number, side: -1 | 1) => {
+    let zz = ramp > 0 && s + side * 1e-9 < ramp ? o.zTop + (z - o.zTop) * (Math.max(0, s) / ramp) : z
+    if (o.tabZ > zz) { const u = wrap(s + side * 1e-9); if (o.tabs.some(([a, b]) => u > a && u < b)) zz = o.tabZ }
+    return zz
+  }
+  // breakpoints: every vertex, every tab edge and the end of the ramp, over the whole walk [0, end]
+  const bp: number[] = []
+  const laps = closed && L > 0 ? Math.ceil(end / L) : 1
+  for (let k = 0; k < laps; k++) {
+    for (let i = 1; i < cum.length; i++) bp.push(cum[i]! + k * L)
+    for (const [a, b] of o.tabs) bp.push(a + k * L, b + k * L)
+  }
+  if (ramp > 0) bp.push(ramp)
+  const pts = [...new Set(bp.filter(s => s > 1e-9 && s < end - 1e-9).map(s => +s.toFixed(9)))].sort((a, b) => a - b)
+  pts.push(end)
+  const first = P[0]!
+  const m: Move[] = [{ kind: 'rapid', x: first.x, y: first.y, z: p.safeZ }, { kind: 'plunge', x: first.x, y: first.y, z: zAt(0, 1) }]
+  for (const s of pts) {
+    const q = at(s), zl = zAt(s, -1), zr = zAt(s, 1)
+    m.push({ kind: 'feed', x: q.x, y: q.y, z: zl })
+    if (s < end && Math.abs(zr - zl) > 1e-9) m.push({ kind: zr < zl ? 'plunge' : 'feed', x: q.x, y: q.y, z: zr })
+  }
+  // straight up before travelling: the next contour starts elsewhere (inner pocket ring, after a ramp), and a rapid that
+  // climbed while moving sideways would drag the tool through uncut material
+  const last = m[m.length - 1]!
+  m.push({ kind: 'rapid', x: last.x, y: last.y, z: p.safeZ })
   return m
+}
+
+/** Tab intervals (mm along a contour of length L): n bridges of `width` material, evenly spaced; none if they do not fit. */
+export function tabIntervals(L: number, n: number, width: number, diameter: number): [number, number][] {
+  const len = width + diameter
+  if (!(n >= 1) || !(width > 0) || n * len >= L) return []
+  return Array.from({ length: Math.floor(n) }, (_, k) => { const c = ((k + 0.5) * L) / n; return [c - len / 2, c + len / 2] as [number, number] })
+}
+
+const perimeter = (ring: Poly, closed: boolean) => {
+  let l = 0
+  for (let i = 1; i < ring.length; i++) l += Math.hypot(ring[i]!.x - ring[i - 1]!.x, ring[i]!.y - ring[i - 1]!.y)
+  if (closed && ring.length > 1) l += Math.hypot(ring[0]!.x - ring[ring.length - 1]!.x, ring[0]!.y - ring[ring.length - 1]!.y)
+  return l
 }
 
 /** Combine closed polygons into one area: their intersection, union, or even-odd fill (nested figures become holes / islands). */
@@ -104,24 +164,30 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
       }
     }
   } else if (p.kind === 'pocket') {
-    for (const polys of areas) for (const z of levels) {
+    for (const polys of areas) levels.forEach((z, li) => {
+      const o: RingOpts = { ...NO_EXTRAS, zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0 }
       let rings = offsetPolys(polys, -r)
       while (rings.length) {
-        for (const ring of rings) if (ring.length > 2) moves.push(...ringMoves(ring, z, p, true))
+        for (const ring of rings) if (ring.length > 2) moves.push(...ringMoves(ring, z, p, true, o))
         rings = offsetPolys(rings, -p.stepover * p.tool.diameter)
       }
-    }
+    })
   } else {
     const delta = p.kind === 'profile-out' ? r : p.kind === 'profile-in' ? -r : 0
     // Holes (clockwise contours) offset the opposite way so the tool stays on the same side of the material.
     const rings: { ring: Poly; closed: boolean }[] = []
     if (delta === 0) shapes.forEach(s => rings.push({ ring: s.pts, closed: s.closed }))
     else for (const polys of areas) for (const c of polys) offsetPolys([c], area(c) > 0 ? delta : -delta).forEach(o => rings.push({ ring: o, closed: true }))
-    for (const z of levels) for (const { ring, closed: c } of rings) if (ring.length > 1) moves.push(...ringMoves(ring, z, p, c))
+    // tabs: only when they are lower than the full depth; passes above the tab top cut the whole contour
+    const tabH = p.tabHeight ?? 0, useTabs = (p.tabs ?? 0) >= 1 && tabH > 0 && tabH < p.depth
+    const tabsOf = rings.map(({ ring, closed: c }) => useTabs ? tabIntervals(perimeter(ring, c), p.tabs!, p.tabWidth ?? 0, p.tool.diameter) : [])
+    levels.forEach((z, li) => rings.forEach(({ ring, closed: c }, ri) => {
+      if (ring.length > 1) moves.push(...ringMoves(ring, z, p, c, { zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0, tabs: tabsOf[ri]!, tabZ: -p.depth + tabH }))
+    }))
   }
   if (moves.length) {
     const last = moves[moves.length - 1]!
-    moves.push({ kind: 'rapid', x: last.x, y: last.y, z: p.safeZ })
+    if (last.z !== p.safeZ) moves.push({ kind: 'rapid', x: last.x, y: last.y, z: p.safeZ })
   }
   return { name: p.kind, tool: p.tool, moves }
 }
