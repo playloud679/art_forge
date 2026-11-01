@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "l=$(sed -n \"s/^\\*\\*Specification Version:\\*\\* \\`\\(.*\\)\\`/\\1/p\" \"$CLAUDE_PROJECT_DIR/GOLDEN_STD.md\" 2>/dev/null); r=$(curl -fsS -m 5 https://raw.githubusercontent.com/playloud679/dev_standards/refs/heads/main/VERSION 2>/dev/null | tr -d \"[:space:]\"); if [ -z \"$r\" ]; then echo \"GOLDEN_STD: canonical VERSION unreachable (local $l)\"; elif [ \"$l\" = \"$r\" ]; then echo \"GOLDEN_STD $l is current\"; else echo \"GOLDEN_STD OUTDATED: local $l, canonical $r. Sync GOLDEN_STD.md and addenda/ before work.\"; fi",
+            "timeout": 10,
+            "statusMessage": "Checking GOLDEN_STD version"
+          }
+        ]
+      }
+    ]
+  }
+}
