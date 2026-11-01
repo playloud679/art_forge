@@ -920,16 +920,6 @@ export class Editor {
       ctx.restore()
     }
 
-    if (!this.doc.shapes.length && !this.preview.length && !this.drag && !this.poly.length && !this.armed) {
-      ctx.save(); ctx.fillStyle = this.css('--mut'); ctx.textAlign = 'center'; ctx.font = '14px Arial, Helvetica, sans-serif'
-      const cxm = (p0.x + p1.x) / 2, cym = (p0.y + p1.y) / 2
-      ctx.fillText('Pagina vuota', cxm, cym - 14)
-      ctx.font = '12.5px Arial, Helvetica, sans-serif'
-      ctx.fillText('Scegli una forma e fai clic qui per inserirla,', cxm, cym + 8)
-      ctx.fillText('oppure trascina per disegnarla a mano.', cxm, cym + 26)
-      ctx.restore()
-    }
-
     // guides
     ctx.save(); ctx.strokeStyle = guide; ctx.setLineDash([4, 4]); ctx.lineWidth = 1
     for (const g of this.guides) {

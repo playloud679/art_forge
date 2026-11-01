@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-01
+
+### Removed
+- **Editor**: the "Pagina vuota" placeholder text (and its two hint lines) drawn in the middle of an empty page.
+- **Docs/Test**: `docs/modules/ui/editor.md` reviewed, no change needed; `VERSION`, `package.json`, README badge set to 0.3.1. Validation: `npm test` 83/83 passed, `npm run build` ok.
+
 ## [0.3.0] - 2026-11-01
 
 ### Added
