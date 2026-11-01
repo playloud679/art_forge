@@ -8,6 +8,7 @@
 - `dirty` / `markSaved()` compare a content key (selection excluded).
 - `toFileText`, `loadFileText`, `load`, `reset` — loading clears history.
 - Shapes: `selected`, `replaceSelected` (by id), `add` (applies current colour), `remove`, `duplicate`.
+- Clipboard: `copy`, `cut`, `paste`, `canPaste`. Internal and in memory only (not in undo snapshots or the file); copies are deep, so editing the originals does not change them. After a copy each paste is offset one more step of (5, −5) mm; after a cut the first paste goes back in place. Callers wrap `cut`/`paste` in `checkpoint()`/`emit()`.
 - Toolpaths: `selectedPaths`, `addToolpath`, `replaceToolpath`, `removeToolpaths`, `moveToolpath` (list order = machining order).
 
 **Depends on:** `core/ops`, `core/file`.

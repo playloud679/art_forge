@@ -1,5 +1,5 @@
 // Docs: docs/modules/core/doc.md
-import { clone } from './ops'
+import { clone, newId } from './ops'
 import { FILE_FORMAT, parseProject, serialize, type ProjectFile } from './file'
 import type { Page, Shape, ToolpathDef } from './types'
 export type { Page }
@@ -75,6 +75,22 @@ export class Doc {
   }
   add(ss: Shape[], select = true) { if (this.color) for (const s of ss) s.color ??= this.color; this.shapes.push(...ss); if (select) this.selection = ss.map(s => s.id) }
   remove(ids: number[]) { const set = new Set(ids); this.shapes = this.shapes.filter(s => !set.has(s.id)); this.selection = this.selection.filter(i => !set.has(i)) }
+  /**
+   * Internal clipboard: deep copies, kept outside the undo history and the file. After a copy each paste lands one
+   * step (5, -5 mm) further from the originals, so repeated pastes do not stack; after a cut the first paste goes back in place.
+   * The caller wraps cut/paste in checkpoint()/emit() like any other mutation.
+   */
+  private clip: Shape[] = []
+  private pastes = 0
+  get canPaste() { return this.clip.length > 0 }
+  copy(): boolean { if (!this.selection.length) return false; this.clip = this.selected.map(s => clone(s)); this.pastes = 0; return true }
+  cut(): boolean { if (!this.copy()) return false; this.remove([...this.selection]); this.pastes = -1; return true }
+  paste(): boolean {
+    if (!this.clip.length) return false
+    const k = ++this.pastes
+    this.add(this.clip.map(s => ({ ...clone(s, newId()), pts: s.pts.map(p => ({ x: p.x + 5 * k, y: p.y - 5 * k })) })))
+    return true
+  }
   duplicate(dx = 5, dy = -5) {
     const copies = this.selected.map(s => ({ ...clone(s, Math.random() * 1e9 | 0), pts: s.pts.map(p => ({ x: p.x + dx, y: p.y + dy })) }))
     this.add(copies)

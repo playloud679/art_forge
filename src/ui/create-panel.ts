@@ -57,7 +57,7 @@ const KINDS: Kind[] = [
   ], build: v => (n(v, 'w') > 0 && n(v, 'h') > 0 ? { ...add(C.ellipse({ x: n(v, 'cx'), y: n(v, 'cy') }, n(v, 'w'), n(v, 'h'), n(v, 'ang'))), dims: D.ellipseDims({ x: n(v, 'cx'), y: n(v, 'cy') }, n(v, 'w'), n(v, 'h'), n(v, 'ang')) } : 'Larghezza e altezza devono essere positive') },
   { id: 'polygon', label: 'Poligono', title: 'Creazione poligono', help: 'Numero di lati (minimo 3), raggio, centro e angolo. Con angolo 0 un vertice punta verso l’alto.', group: 'forme', fields: [
     { id: 'cx', label: 'Centro X', value: cx }, { id: 'cy', label: 'Centro Y', value: cy },
-    { id: 'r', label: 'Raggio', value: 25 }, { id: 'sides', label: 'N. lati', value: 5, step: 1 }, { id: 'ang', label: 'Angolo', value: 0 },
+    { id: 'r', label: 'Raggio', value: 25 }, { id: 'sides', label: 'N. lati', value: 6, step: 1 }, { id: 'ang', label: 'Angolo', value: 0 },
   ], build: v => (n(v, 'sides') >= 3 && n(v, 'r') > 0 ? { ...add(C.polygon({ x: n(v, 'cx'), y: n(v, 'cy') }, n(v, 'r'), Math.round(n(v, 'sides')), n(v, 'ang'))), dims: D.polygonDims({ x: n(v, 'cx'), y: n(v, 'cy') }, n(v, 'r'), Math.round(n(v, 'sides')), n(v, 'ang')) } : 'Servono almeno 3 lati e raggio positivo') },
   { id: 'star', label: 'Stella', title: 'Creazione stella', help: 'Numero di punte (minimo 3), raggio esterno e interno, centro e angolo.', group: 'forme', fields: [
     { id: 'cx', label: 'Centro X', value: cx }, { id: 'cy', label: 'Centro Y', value: cy },

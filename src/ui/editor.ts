@@ -1,6 +1,6 @@
 // Docs: docs/modules/ui/editor.md
 import { Doc } from '../core/doc'
-import { bboxOf, bboxOfPts, centerOf, clone, distToSegment, move, newId, pointInPoly, rotate, scale, mk, type BBox } from '../core/ops'
+import { bboxOf, bboxOfPts, centerOf, clone, crossingsNear, distToSegment, move, newId, pointInPoly, rotate, scale, mk, type BBox } from '../core/ops'
 import { arcFitted, circle, ellipse, polygon, rectangle, star } from '../core/create'
 import { inFace, type Face } from '../core/faces'
 import { boxTarget, centerBox, polarTarget, roundStep } from '../core/entry'
@@ -18,7 +18,7 @@ type Drag =
   | { m: 'node'; sid: number; idx: number }
   | { m: 'pan'; sx: number; sy: number; ox: number; oy: number }
 
-interface Marker { p: Pt; kind: 'endpoint' | 'midpoint' | 'center' | 'grid' }
+interface Marker { p: Pt; kind: 'endpoint' | 'midpoint' | 'center' | 'intersection' | 'grid' }
 interface Guide { axis: 'x' | 'y'; v: number }
 
 /** One measure asked for after the insertion click: which panel field it fills and how the mouse defines it. */
@@ -45,7 +45,7 @@ export interface PlaceApi {
 }
 
 const HANDLE_PX = 6, SNAP_PX = 10, GUIDE_PX = 6, RULER_PX = 20
-const MARKER_LABEL = { endpoint: 'Estremo', midpoint: 'Punto medio', center: 'Centro', grid: '' } as const
+const MARKER_LABEL = { endpoint: 'Estremo', midpoint: 'Punto medio', center: 'Centro', intersection: 'Intersezione', grid: '' } as const
 
 export class Editor {
   tool: Tool = 'select'
@@ -403,20 +403,26 @@ export class Editor {
   }
 
   // ---------- stepwise insertion ----------
-  /** Value of the current measure from the mouse (already in the panel field's units), or the typed one. */
+  /**
+   * Value of the current measure from the mouse (already in the panel field's units), or the typed one.
+   * The mouse goes through the same snaps as the first click: on an object point the measure is exact
+   * (no step rounding, no soft angle snap), so the shape passes through that point.
+   */
   private placeRecalc() {
     const pl = this.place; if (!pl) return
-    const st = pl.plan[pl.i]!, c = pl.centre, m = this.cursor
-    const dx = m.x - c.x, dy = m.y - c.y, k = st.scale ?? 1, q = (v: number) => roundStep(v, this.step)
+    const st = pl.plan[pl.i]!, c = pl.centre, m = this.snapPoint(this.cursor)
+    const hit = !!this.marker && this.marker.kind !== 'grid'
+    const dx = m.x - c.x, dy = m.y - c.y, k = st.scale ?? 1, q = (v: number) => hit ? v : roundStep(v, this.step)
     let v: number
     if (st.measure === 'dx2') v = q(2 * Math.abs(dx)) * k
     else if (st.measure === 'dy2') v = q(2 * Math.abs(dy)) * k
     else if (st.measure === 'dist') v = q(Math.hypot(dx, dy)) * k
     else {
       let deg = (Math.atan2(dy, dx) * 180) / Math.PI
-      if (this.snapAngles) { const n = Math.round(deg / 90) * 90; if (Math.abs(deg - n) <= 4) deg = n }   // soft 0/90/180/270
+      if (this.snapAngles && !hit) { const n = Math.round(deg / 90) * 90; if (Math.abs(deg - n) <= 4) deg = n }   // soft 0/90/180/270
       if (st.measure === 'angleUp') deg -= 90
-      v = roundStep(((deg % 360) + 360) % 360, 0.1)
+      deg = ((deg % 360) + 360) % 360
+      v = hit ? deg : roundStep(deg, 0.1)
     }
     const typed = this.entry.locks['v' + pl.i]
     pl.val = typed !== undefined ? typed : v
@@ -464,12 +470,13 @@ export class Editor {
     if (this.snapPoints) {
       let best: Marker | null = null, bd = tol
       const test = (q: Pt, kind: Marker['kind']) => { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = { p: q, kind } } }
+      const segs: [Pt, Pt][] = []    // every segment, for crossings between lines, polylines, arcs and outlines
       for (const s of this.doc.shapes) {
         if (exclude.has(s.id)) continue
         s.pts.forEach((q, i) => {
           test(q, 'endpoint')
           const n = s.pts[(i + 1) % s.pts.length]!
-          if (s.closed || i < s.pts.length - 1) test({ x: (q.x + n.x) / 2, y: (q.y + n.y) / 2 }, 'midpoint')
+          if (s.closed || i < s.pts.length - 1) { test({ x: (q.x + n.x) / 2, y: (q.y + n.y) / 2 }, 'midpoint'); segs.push([q, n]) }
         })
         test(centerOf(bboxOfPts(s.pts)), 'center')
       }
@@ -478,9 +485,12 @@ export class Editor {
         const own = this.poly, last = own.length - 1
         own.forEach((q, i) => {
           if (this.tool === 'arc' || i < last) test(q, 'endpoint')            // the point we are extending from is not a target
-          if (i < last) test({ x: (q.x + own[i + 1]!.x) / 2, y: (q.y + own[i + 1]!.y) / 2 }, 'midpoint')
+          if (i < last) { test({ x: (q.x + own[i + 1]!.x) / 2, y: (q.y + own[i + 1]!.y) / 2 }, 'midpoint'); segs.push([q, own[i + 1]!]) }
         })
       }
+      // tested after the points, so a vertex that is also a crossing keeps its endpoint marker (equal distance does not replace it)
+      const from = this.tool === 'polyline' ? this.poly[this.poly.length - 1] : undefined   // where the live segment starts: not a target
+      for (const q of crossingsNear(segs, p, tol)) if (!from || Math.hypot(q.x - from.x, q.y - from.y) > 1e-6) test(q, 'intersection')
       const { w, h } = this.doc.page
       for (const q of [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }, { x: w / 2, y: h / 2 }]) test(q, 'center')
       if (best) { this.marker = best; return (best as Marker).p }
@@ -783,6 +793,10 @@ export class Editor {
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? doc.redo() : doc.undo(); return }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); doc.redo(); return }
     if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); doc.selection = doc.shapes.map(s => s.id); doc.emit(); return }
+    // copy / cut / paste of shapes; inside an on-canvas field they stay the browser's text clipboard
+    if (mod && !inEntry && e.key.toLowerCase() === 'c') { if (doc.copy()) { e.preventDefault(); this.onStatus(`Copiati ${doc.selection.length} vettori`) } return }
+    if (mod && !inEntry && e.key.toLowerCase() === 'x') { if (doc.selection.length) { e.preventDefault(); doc.checkpoint(); doc.cut(); doc.emit() } return }
+    if (mod && !inEntry && e.key.toLowerCase() === 'v') { if (doc.canPaste) { e.preventDefault(); doc.checkpoint(); doc.paste(); doc.emit() } return }
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); doc.checkpoint(); doc.duplicate(); doc.emit(); return }
     if (e.key === 'Escape') return this.escape()
     if (e.key === 'Enter' && this.place) return this.placeAdvance()
@@ -980,6 +994,7 @@ export class Editor {
       if (this.marker.kind === 'endpoint') ctx.rect(s.x - 5, s.y - 5, 10, 10)
       else if (this.marker.kind === 'midpoint') { ctx.moveTo(s.x, s.y - 6); ctx.lineTo(s.x + 6, s.y + 5); ctx.lineTo(s.x - 6, s.y + 5); ctx.closePath() }
       else if (this.marker.kind === 'center') ctx.arc(s.x, s.y, 5, 0, Math.PI * 2)
+      else if (this.marker.kind === 'intersection') { ctx.moveTo(s.x - 5, s.y - 5); ctx.lineTo(s.x + 5, s.y + 5); ctx.moveTo(s.x + 5, s.y - 5); ctx.lineTo(s.x - 5, s.y + 5) }
       else { ctx.moveTo(s.x - 4, s.y); ctx.lineTo(s.x + 4, s.y); ctx.moveTo(s.x, s.y - 4); ctx.lineTo(s.x, s.y + 4) }
       ctx.stroke()
     }

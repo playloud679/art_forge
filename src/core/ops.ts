@@ -165,6 +165,30 @@ export function distToSegment(p: Pt, a: Pt, b: Pt): { d: number; t: number } {
   const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0
   return { d: Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)), t }
 }
+/** Crossing point of segments ab and cd (ends included), or null when they miss or are parallel/collinear. */
+export function segIntersect(a: Pt, b: Pt, c: Pt, d: Pt): Pt | null {
+  const rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y
+  const den = rx * sy - ry * sx
+  if (Math.abs(den) < 1e-12 * (Math.hypot(rx, ry) * Math.hypot(sx, sy) || 1)) return null
+  const qx = c.x - a.x, qy = c.y - a.y
+  const t = (qx * sy - qy * sx) / den, u = (qx * ry - qy * rx) / den
+  const e = 1e-9
+  return t >= -e && t <= 1 + e && u >= -e && u <= 1 + e ? { x: a.x + t * rx, y: a.y + t * ry } : null
+}
+
+/**
+ * Crossings of the given segments that lie within `tol` of p. Only segments passing within `tol` of p
+ * can cross there, so they are filtered first and the pairwise test runs on a handful of them.
+ */
+export function crossingsNear(segs: [Pt, Pt][], p: Pt, tol: number): Pt[] {
+  const near = segs.filter(([a, b]) => distToSegment(p, a, b).d <= tol), out: Pt[] = []
+  for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+    const q = segIntersect(near[i]![0], near[i]![1], near[j]![0], near[j]![1])
+    if (q && Math.hypot(q.x - p.x, q.y - p.y) <= tol) out.push(q)
+  }
+  return out
+}
+
 export function pointInPoly(p: Pt, poly: Poly): boolean {
   let inside = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {

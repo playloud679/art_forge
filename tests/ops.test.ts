@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { align, bboxOf, booleanOp, distribute, join, mk, move, polarArray, rectShape, rotate, scale, offsetShape } from '../src/core/ops'
+import { align, bboxOf, booleanOp, crossingsNear, distribute, join, mk, move, polarArray, rectShape, rotate, scale, offsetShape, segIntersect } from '../src/core/ops'
 import { Doc } from '../src/core/doc'
 
 const r = (x: number, y: number, w: number, h: number) => rectShape({ x, y }, { x: x + w, y: y + h })
@@ -60,4 +60,38 @@ test('undo/redo restores shapes and selection', () => {
   d.undo(); expect(d.shapes).toHaveLength(1); expect(d.selection).toEqual([s.id])
   d.undo(); expect(d.shapes).toHaveLength(0)
   d.redo(); expect(d.shapes).toHaveLength(1)
+})
+
+test('segIntersect: crossing, touching end, miss, parallel', () => {
+  const P = (x: number, y: number) => ({ x, y })
+  expect(segIntersect(P(0, 0), P(10, 10), P(0, 10), P(10, 0))).toEqual({ x: 5, y: 5 })
+  expect(segIntersect(P(0, 0), P(10, 0), P(5, 0), P(5, 5))).toEqual({ x: 5, y: 0 })   // T junction
+  expect(segIntersect(P(0, 0), P(4, 4), P(0, 10), P(10, 0))).toBeNull()                // lines cross beyond the segment
+  expect(segIntersect(P(0, 0), P(10, 0), P(0, 1), P(10, 1))).toBeNull()
+  expect(segIntersect(P(0, 0), P(10, 0), P(2, 0), P(8, 0))).toBeNull()                 // collinear overlap: no single point
+})
+
+test('crossingsNear: only crossings within tolerance of the cursor', () => {
+  const P = (x: number, y: number) => ({ x, y })
+  const segs: [{ x: number; y: number }, { x: number; y: number }][] = [[P(0, 5), P(20, 5)], [P(5, 0), P(5, 20)], [P(15, 0), P(15, 20)]]
+  expect(crossingsNear(segs, P(5.5, 5.4), 1)).toEqual([{ x: 5, y: 5 }])
+  expect(crossingsNear(segs, P(10, 5), 1)).toEqual([])
+})
+
+test('clipboard: copy/paste steps away from the originals, cut then paste goes back in place', () => {
+  const d = new Doc(), a = r(0, 0, 10, 10)
+  d.add([a])
+  expect(d.canPaste).toBe(false)
+  expect(d.copy()).toBe(true)
+  a.pts[0]!.x = 99                                            // later edits do not reach the copy
+  d.paste(); d.paste()
+  expect(d.shapes.length).toBe(3)
+  const [p1, p2] = d.shapes.slice(1)
+  expect(p1!.pts[0]).toEqual({ x: 5, y: -5 }); expect(p2!.pts[0]).toEqual({ x: 10, y: -10 })
+  expect(new Set(d.shapes.map(s => s.id)).size).toBe(3)
+  expect(d.selection).toEqual([p2!.id])                       // the pasted copy is selected
+  d.selection = [p2!.id]; d.cut()
+  expect(d.shapes.length).toBe(2)
+  d.paste()
+  expect(d.shapes[2]!.pts[0]).toEqual({ x: 10, y: -10 })
 })

@@ -10,6 +10,7 @@ Pure geometry on `Shape[]`. Every function returns new shapes; inputs are not mu
 - Transforms: `mapShapes`, `move`, `rotate` (radians), `scale`, `mirror`, `align`, `distribute`, `rectArray`, `polarArray`, `reverse`.
 - Clipper-based: `booleanOp(union|subtract|intersect|xor)`, `offsetShape`; coordinates are scaled ×1000 to integers.
 - `join(tol=0.01)` chains open polylines whose endpoints meet.
-- Hit tests: `distToSegment`, `pointInPoly`. Export: `toDxf`.
+- Hit tests: `distToSegment`, `pointInPoly`.
+- Crossings: `segIntersect(a,b,c,d)` (ends included; parallel or collinear → `null`), `crossingsNear(segs, p, tol)` — filters the segments passing within `tol` of `p`, then tests only those pairs, so the cost per mouse move stays linear in the segment count. Export: `toDxf`.
 
 **Depends on:** `clipper-lib`, `core/toolpath` (`offsetPolys`).
