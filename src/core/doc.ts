@@ -1,0 +1,82 @@
+// Docs: docs/modules/core/doc.md
+import { clone } from './ops'
+import { FILE_FORMAT, parseProject, serialize, type ProjectFile } from './file'
+import type { Page, Shape, ToolpathDef } from './types'
+export type { Page }
+
+
+/** Document state with snapshot-based undo/redo. Selection keeps click order (first = key object). */
+export class Doc {
+  shapes: Shape[] = []
+  selection: number[] = []
+  /** Colour given to newly added shapes (ArtCAM's current palette colour); empty = default black. */
+  color = ''
+  toolpaths: ToolpathDef[] = []
+  tpSel: number[] = []
+  page: Page = { w: 200, h: 150 }
+  /** What the document looked like when it was last saved or loaded (selection excluded), to tell if there is unsaved work. */
+  private savedKey = ''
+  private undoStack: string[] = []
+  private redoStack: string[] = []
+  private listeners = new Set<() => void>()
+
+  constructor() { this.savedKey = this.contentKey() }
+  private contentKey() { return JSON.stringify({ s: this.shapes, t: this.toolpaths, p: this.page, c: this.color }) }
+  get dirty() { return this.contentKey() !== this.savedKey }
+  markSaved() { this.savedKey = this.contentKey() }
+
+  /** The project as file text. */
+  toFileText(): string { return serialize({ page: this.page, color: this.color, shapes: this.shapes, toolpaths: this.toolpaths }) }
+  /** Replace everything with the content of a project file; undo history starts over. */
+  loadFileText(text: string) { this.load(parseProject(text)) }
+  load(p: ProjectFile) {
+    this.shapes = p.shapes; this.toolpaths = p.toolpaths; this.page = p.page; this.color = p.color
+    this.selection = []; this.tpSel = []; this.undoStack = []; this.redoStack = []
+    this.markSaved(); this.emit()
+  }
+  /** Empty document. */
+  reset() { this.load({ format: FILE_FORMAT, version: 1, savedAt: '', page: { w: 200, h: 150 }, color: '', shapes: [], toolpaths: [] }) }
+
+  onChange(f: () => void) { this.listeners.add(f) }
+  emit() { this.listeners.forEach(f => f()) }
+
+  private snap() { return JSON.stringify({ s: this.shapes, sel: this.selection, tp: this.toolpaths, tsel: this.tpSel }) }
+  private restore(j: string) { const o = JSON.parse(j); this.shapes = o.s; this.selection = o.sel; this.toolpaths = o.tp ?? []; this.tpSel = o.tsel ?? [] }
+
+  /** Call before a mutation so it can be undone. */
+  checkpoint() {
+    this.undoStack.push(this.snap()); if (this.undoStack.length > 200) this.undoStack.shift()
+    this.redoStack = []
+  }
+  undo() { const j = this.undoStack.pop(); if (!j) return; this.redoStack.push(this.snap()); this.restore(j); this.emit() }
+  redo() { const j = this.redoStack.pop(); if (!j) return; this.undoStack.push(this.snap()); this.restore(j); this.emit() }
+
+  get selectedPaths(): ToolpathDef[] { return this.tpSel.map(id => this.toolpaths.find(t => t.id === id)).filter((t): t is ToolpathDef => !!t) }
+  addToolpath(t: ToolpathDef) { this.toolpaths.push(t); this.tpSel = [t.id] }
+  replaceToolpath(t: ToolpathDef) { this.toolpaths = this.toolpaths.map(x => (x.id === t.id ? t : x)) }
+  removeToolpaths(ids: number[]) { const set = new Set(ids); this.toolpaths = this.toolpaths.filter(t => !set.has(t.id)); this.tpSel = this.tpSel.filter(i => !set.has(i)) }
+  /** Move one toolpath up (-1) or down (+1) in the list; the order is the machining order. */
+  moveToolpath(id: number, dir: -1 | 1) {
+    const i = this.toolpaths.findIndex(t => t.id === id), j = i + dir
+    if (i < 0 || j < 0 || j >= this.toolpaths.length) return
+    const a = [...this.toolpaths]; [a[i], a[j]] = [a[j]!, a[i]!]; this.toolpaths = a
+  }
+
+  get selected(): Shape[] { return this.selection.map(id => this.shapes.find(s => s.id === id)).filter((s): s is Shape => !!s) }
+
+  /** Replace the selected shapes (by id) with `next`; extra ids are appended, missing ones are removed. */
+  replaceSelected(next: Shape[]) {
+    const ids = new Set(this.selection)
+    const at = this.shapes.findIndex(s => ids.has(s.id))
+    const kept = this.shapes.filter(s => !ids.has(s.id))
+    kept.splice(at < 0 ? kept.length : Math.min(at, kept.length), 0, ...next)
+    this.shapes = kept
+    this.selection = next.map(s => s.id)
+  }
+  add(ss: Shape[], select = true) { if (this.color) for (const s of ss) s.color ??= this.color; this.shapes.push(...ss); if (select) this.selection = ss.map(s => s.id) }
+  remove(ids: number[]) { const set = new Set(ids); this.shapes = this.shapes.filter(s => !set.has(s.id)); this.selection = this.selection.filter(i => !set.has(i)) }
+  duplicate(dx = 5, dy = -5) {
+    const copies = this.selected.map(s => ({ ...clone(s, Math.random() * 1e9 | 0), pts: s.pts.map(p => ({ x: p.x + dx, y: p.y + dy })) }))
+    this.add(copies)
+  }
+}

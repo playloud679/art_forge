@@ -1,0 +1,86 @@
+// Docs: docs/modules/core/file.md
+import { newId, reserveIds } from './ops'
+import type { OpKind, OpParams, Page, Poly, Shape, ToolpathDef } from './types'
+
+export const FILE_FORMAT = 'art_forge'
+/** Earlier name of the app: its project files still open. */
+export const LEGACY_FORMATS = ['artcraft']
+export const FILE_VERSION = 1
+/** Project files are .afg (ArtForge); the old .acf/.acr (ArtCraft) are also accepted when opening. */
+export const FILE_EXT = '.afg'
+export const FILE_OPEN_EXTS = ['.afg', '.acf', '.acr']
+
+export interface ProjectFile {
+  format: typeof FILE_FORMAT
+  version: number
+  savedAt: string
+  page: Page
+  /** Colour given to new shapes (empty = black). */
+  color: string
+  shapes: Shape[]
+  toolpaths: ToolpathDef[]
+}
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const pos = (v: unknown, d: number) => (isNum(v) && v > 0 ? v : d)
+const KINDS: OpKind[] = ['profile-out', 'profile-in', 'profile-on', 'pocket', 'drill']
+const MULTI = ['auto', 'separate', 'intersect', 'union', 'evenodd', 'areas']
+
+export function serialize(p: Omit<ProjectFile, 'format' | 'version' | 'savedAt'>): string {
+  const f: ProjectFile = { format: FILE_FORMAT, version: FILE_VERSION, savedAt: new Date().toISOString(), ...p }
+  return JSON.stringify(f)
+}
+
+function cleanShape(o: any): Shape | null {
+  if (!o || !Array.isArray(o.pts)) return null
+  const pts: Poly = o.pts.filter((q: any) => q && isNum(q.x) && isNum(q.y)).map((q: any) => ({ x: q.x, y: q.y }))
+  if (pts.length < 2) return null
+  const s: Shape = { id: isNum(o.id) ? o.id : -1, pts, closed: !!o.closed && pts.length >= 3 }
+  if (typeof o.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(o.color)) s.color = o.color
+  return s
+}
+
+function cleanParams(o: any): OpParams {
+  const t = o?.tool ?? {}
+  return {
+    kind: KINDS.includes(o?.kind) ? o.kind : 'profile-out',
+    tool: { name: typeof t.name === 'string' ? t.name : '', diameter: pos(t.diameter, 6), spindle: pos(t.spindle, 12000), feed: pos(t.feed, 1000), plunge: pos(t.plunge, 300) },
+    depth: pos(o?.depth, 3), passDepth: pos(o?.passDepth, 3), safeZ: isNum(o?.safeZ) ? o.safeZ : 5, stepover: pos(o?.stepover, 0.4),
+    multi: MULTI.includes(o?.multi) ? o.multi : undefined,
+    areas: Array.isArray(o?.areas) ? o.areas.filter((i: unknown) => Number.isInteger(i) && (i as number) >= 0) : undefined,
+  }
+}
+
+/**
+ * Read and validate a project file. Anything unusable (not JSON, wrong format, newer version) throws an Error with a message
+ * for the user; damaged shapes are dropped instead of breaking the whole file.
+ */
+export function parseProject(text: string): ProjectFile {
+  let o: any
+  try { o = JSON.parse(text) } catch { throw new Error('Il file non è un progetto ArtForge (non è leggibile).') }
+  if (!o || (o.format !== FILE_FORMAT && !LEGACY_FORMATS.includes(o.format))) throw new Error('Il file non è un progetto ArtForge.')
+  if (!isNum(o.version) || o.version > FILE_VERSION) throw new Error('Il file è stato creato con una versione più recente di ArtForge.')
+
+  const shapes = (Array.isArray(o.shapes) ? o.shapes : []).map(cleanShape).filter((s: Shape | null): s is Shape => !!s)
+  const toolpaths: ToolpathDef[] = (Array.isArray(o.toolpaths) ? o.toolpaths : []).flatMap((t: any) => {
+    if (!t || typeof t !== 'object') return []
+    const source = (Array.isArray(t.source) ? t.source : []).map(cleanShape).filter((s: Shape | null): s is Shape => !!s)
+    if (!source.length) return []
+    return [{ id: isNum(t.id) ? t.id : -1, name: typeof t.name === 'string' && t.name ? t.name : 'Percorso', params: cleanParams(t.params), source, visible: t.visible !== false }]
+  })
+
+  // unique ids everywhere, and the id counter moved past the largest one in the file
+  const all = [...shapes, ...toolpaths, ...toolpaths.flatMap(t => t.source)]
+  reserveIds(Math.max(0, ...all.map(x => x.id)))
+  const seen = new Set<number>()
+  for (const s of shapes) { if (s.id < 0 || seen.has(s.id)) s.id = newId(); seen.add(s.id) }
+  const seenT = new Set<number>()
+  for (const t of toolpaths) { if (t.id < 0 || seenT.has(t.id)) t.id = newId(); seenT.add(t.id) }
+
+  return {
+    format: FILE_FORMAT, version: o.version, savedAt: typeof o.savedAt === 'string' ? o.savedAt : '',
+    page: { w: pos(o.page?.w, 200), h: pos(o.page?.h, 150) },
+    color: typeof o.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(o.color) ? o.color : '',
+    shapes, toolpaths,
+  }
+}

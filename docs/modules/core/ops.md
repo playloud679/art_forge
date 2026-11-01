@@ -1,0 +1,15 @@
+# core/ops
+
+**Source:** `src/core/ops.ts` · **Tests:** `tests/core.test.ts`, `tests/ops.test.ts`
+
+Pure geometry on `Shape[]`. Every function returns new shapes; inputs are not mutated.
+
+- Ids: `newId()` (global counter starting at 1 000 000), `reserveIds(max)` after loading a file so new ids never collide.
+- Build/copy: `mk`, `clone`, `rectShape`, `ellipseShape`, `polygonShape`.
+- Bounds: `bboxOfPts`, `bboxOf` (`null` for empty input), `centerOf`.
+- Transforms: `mapShapes`, `move`, `rotate` (radians), `scale`, `mirror`, `align`, `distribute`, `rectArray`, `polarArray`, `reverse`.
+- Clipper-based: `booleanOp(union|subtract|intersect|xor)`, `offsetShape`; coordinates are scaled ×1000 to integers.
+- `join(tol=0.01)` chains open polylines whose endpoints meet.
+- Hit tests: `distToSegment`, `pointInPoly`. Export: `toDxf`.
+
+**Depends on:** `clipper-lib`, `core/toolpath` (`offsetPolys`).

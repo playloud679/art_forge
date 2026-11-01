@@ -1,0 +1,31 @@
+// Docs: docs/modules/core/types.md
+export interface Pt { x: number; y: number }
+export interface Page { w: number; h: number }
+export type Poly = Pt[]
+
+export interface Shape { id: number; pts: Poly; closed: boolean; color?: string }
+
+export type MoveKind = 'rapid' | 'feed' | 'plunge'
+export interface Move { kind: MoveKind; x: number; y: number; z: number }
+
+export interface Tool { name: string; diameter: number; spindle: number; feed: number; plunge: number; number?: number }
+
+export interface Toolpath { name: string; tool: Tool; moves: Move[] }
+
+export type OpKind = 'profile-out' | 'profile-in' | 'profile-on' | 'pocket' | 'drill'
+/** How several selected closed figures combine into the area to machine. 'auto' = the area between the figures (outer minus inner) when one lies inside another; otherwise each figure on its own (a pocket also treats overlaps as even-odd). */
+export type MultiMode = 'auto' | 'separate' | 'intersect' | 'union' | 'evenodd' | 'areas'
+export interface OpParams {
+  kind: OpKind
+  tool: Tool
+  depth: number      // final depth, positive number below the surface
+  passDepth: number
+  safeZ: number
+  stepover: number   // fraction of tool diameter, pocket only
+  multi?: MultiMode
+  /** With multi = 'areas': indices (in computeFaces order) of the areas the user chose to machine. */
+  areas?: number[]
+}
+
+/** A toolpath as stored in the document: its settings and a snapshot of the vectors it was made from. */
+export interface ToolpathDef { id: number; name: string; params: OpParams; source: Shape[]; visible: boolean }
