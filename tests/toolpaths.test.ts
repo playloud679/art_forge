@@ -52,6 +52,7 @@ test('job size covers every toolpath', () => {
   const far = rectShape({ x: 100, y: 0 }, { x: 150, y: 20 })
   const j = jobOf([makeToolpath([sq], P('pocket')), makeToolpath([far], { ...P('profile-on'), depth: 10 })])
   expect(j.xSize).toBe(150); expect(j.zMaterial).toBe(10)
+  expect(jobOf([makeToolpath([sq], P('pocket'))], 18).zMaterial).toBe(18)   // the material thickness wins when given
 })
 
 test('G-code of several toolpaths changes tool only when the tool changes', () => {

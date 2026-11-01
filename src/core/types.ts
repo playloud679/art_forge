@@ -1,6 +1,7 @@
 // Docs: docs/modules/core/types.md
 export interface Pt { x: number; y: number }
-export interface Page { w: number; h: number }
+/** Work area in mm: width, height and material thickness (t, along Z; the top of the material is Z 0). */
+export interface Page { w: number; h: number; t: number }
 export type Poly = Pt[]
 
 export interface Shape { id: number; pts: Poly; closed: boolean; color?: string }

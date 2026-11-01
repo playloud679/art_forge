@@ -1,11 +1,11 @@
 // Docs: docs/modules/core/doc.md
 import { clone, newId } from './ops'
-import { FILE_FORMAT, parseProject, serialize, type ProjectFile } from './file'
+import { DEFAULT_T, FILE_FORMAT, parseProject, serialize, type ProjectFile } from './file'
 import type { Page, Shape, ToolpathDef } from './types'
 export type { Page }
 
 
-/** Document state with snapshot-based undo/redo. Selection keeps click order (first = key object). */
+/** Document state with snapshot-based undo/redo. Selection keeps click order (the last one is the alignment reference). */
 export class Doc {
   shapes: Shape[] = []
   selection: number[] = []
@@ -13,7 +13,7 @@ export class Doc {
   color = ''
   toolpaths: ToolpathDef[] = []
   tpSel: number[] = []
-  page: Page = { w: 200, h: 150 }
+  page: Page = { w: 200, h: 150, t: DEFAULT_T }
   /** What the document looked like when it was last saved or loaded (selection excluded), to tell if there is unsaved work. */
   private savedKey = ''
   private undoStack: string[] = []
@@ -35,7 +35,7 @@ export class Doc {
     this.markSaved(); this.emit()
   }
   /** Empty document. */
-  reset() { this.load({ format: FILE_FORMAT, version: 1, savedAt: '', page: { w: 200, h: 150 }, color: '', shapes: [], toolpaths: [] }) }
+  reset() { this.load({ format: FILE_FORMAT, version: 1, savedAt: '', page: { w: 200, h: 150, t: DEFAULT_T }, color: '', shapes: [], toolpaths: [] }) }
 
   onChange(f: () => void) { this.listeners.add(f) }
   emit() { this.listeners.forEach(f => f()) }

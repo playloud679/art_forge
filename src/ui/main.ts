@@ -115,8 +115,8 @@ $('arect').addEventListener('click', () => act(s => [...s, ...rectArray(s, Math.
 $('apol').addEventListener('click', () => act(s => [...s, ...polarArray(s, { x: doc.page.w / 2, y: doc.page.h / 2 }, Math.max(2, num('apn') | 0), num('apd'))]))
 
 // ---------- page / snap / history ----------
-const setPage = () => { doc.page = { w: Math.max(1, num('pgw')), h: Math.max(1, num('pgh')) }; doc.emit() }
-$('pgw').addEventListener('change', setPage); $('pgh').addEventListener('change', setPage)
+const setPage = () => { doc.page = { w: Math.max(1, num('pgw')), h: Math.max(1, num('pgh')), t: Math.max(0.1, num('pgt')) }; doc.emit() }
+for (const id of ['pgw', 'pgh', 'pgt']) $(id).addEventListener('change', setPage)
 $('grid').addEventListener('change', () => { ed.grid = Math.max(0, num('grid')); ed.render() })
 $('sgrid').addEventListener('change', e => { ed.showGrid = (e.target as HTMLInputElement).checked; ed.render() })
 $('sg').addEventListener('change', e => {
@@ -154,7 +154,7 @@ syncPanel(); const createPanel = mountCreatePanel(doc, ed); mountPathsPanel(doc,
 // project files (.afg): open, save, new; after a load the page size inputs and the current colour follow the document
 const project = mountProject(doc, ed, {
   afterLoad: () => {
-    $<HTMLInputElement>('pgw').value = String(doc.page.w); $<HTMLInputElement>('pgh').value = String(doc.page.h)
+    $<HTMLInputElement>('pgw').value = String(doc.page.w); $<HTMLInputElement>('pgh').value = String(doc.page.h); $<HTMLInputElement>('pgt').value = String(doc.page.t)
     cur.innerHTML = `<i style="background:${doc.color || '#000'}"></i>`
   },
   importDxf: importDxfText,

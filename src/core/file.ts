@@ -9,6 +9,8 @@ export const FILE_VERSION = 1
 /** Project files are .afg (ArtForge); the old .acf/.acr (ArtCraft) are also accepted when opening. */
 export const FILE_EXT = '.afg'
 export const FILE_OPEN_EXTS = ['.afg', '.acf', '.acr']
+/** Material thickness in mm for new projects and for files written before 0.6.0. */
+export const DEFAULT_T = 18
 
 export interface ProjectFile {
   format: typeof FILE_FORMAT
@@ -83,7 +85,7 @@ export function parseProject(text: string): ProjectFile {
 
   return {
     format: FILE_FORMAT, version: o.version, savedAt: typeof o.savedAt === 'string' ? o.savedAt : '',
-    page: { w: pos(o.page?.w, 200), h: pos(o.page?.h, 150) },
+    page: { w: pos(o.page?.w, 200), h: pos(o.page?.h, 150), t: pos(o.page?.t, DEFAULT_T) },
     color: typeof o.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(o.color) ? o.color : '',
     shapes, toolpaths,
   }

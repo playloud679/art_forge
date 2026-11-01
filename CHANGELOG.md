@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-01
+
+### Added
+- **Simulazione**: «3D» button — the block (page × material thickness) shown in 3D and carved by the toolpaths up to the simulation time, with the tool; play, pause and the scrub bar drive it; with nothing simulated it shows the finished work. Drag to rotate, wheel to zoom, double click for the initial view; «3D» again (or Stop) goes back to the drawing. Through cuts show as holes.
+- **Core**: `core/stock` (height map, `carve` for flat end mills, incremental `Carver`).
+- **UI**: `ui/view3d` (WebGL2, no libraries).
+
+### Notes
+- Flat end mills only (V and ball nose not simulated); the block is the page area.
+- **Docs/Test**: new `docs/modules/core/stock.md`, `docs/modules/ui/view3d.md`, `tests/stock.test.ts`; `docs/INDEX.md`, `ui/paths-panel`, `ui/shell` docs updated; `VERSION`, `package.json`, README badge set to 0.7.0. Validation: `npm test` 108/108 passed, `npm run build` ok; 3D view rendered in headless Chrome (SwiftShader) from the dev-server modules: pocket, through profile with tabs and tool drawn, no WebGL errors. The app UI itself (button, panel wiring) not checked in the browser (Chrome extension not connected).
+
+## [0.6.0] - 2026-11-01
+
+### Added
+- **Progetto**: material thickness («Sp.», default 18 mm) next to the page width and height; saved in the project. The top of the material is Z 0.
+- **Toolpaths**: creating or updating a toolpath deeper than the material warns how far it goes past it (it is still created: a little extra depth to cut through is common); the warning also shows in the info of the selected toolpath.
+
+### Changed
+- **G-code**: the material height passed to the post-processor (`ZMATERIAL`) is the thickness, instead of the deepest cut.
+
+### Notes
+- **File format**: new `page.t`; older projects open with 18 mm, `FILE_VERSION` stays 1.
+- **Docs/Test**: `core/types`, `core/file`, `core/doc`, `core/toolpath`, `ui/shell`, `ui/paths-panel` docs updated; thickness tests in `tests/file.test.ts` and `tests/toolpaths.test.ts`; `VERSION`, `package.json`, README badge set to 0.6.0. Validation: `npm test` 100/100 passed, `npm run build` ok; browser check not run (Chrome extension not connected).
+
 ## [0.5.1] - 2026-11-01
 
 ### Changed

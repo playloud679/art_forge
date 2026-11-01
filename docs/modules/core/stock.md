@@ -1,0 +1,15 @@
+# core/stock
+
+**Source:** `src/core/stock.ts` · **Tests:** `tests/stock.test.ts`
+
+The material block as a height map, carved by a flat (cylindrical) end mill; feeds the 3D view (`ui/view3d`).
+
+- `Stock {w, h, t, cell, nx, ny, z}` — heights on (nx+2)×(ny+2) vertices: the cell centres plus a ring all round fixed at −t that draws the block sides. 0 = top of the material, −t = bottom. Cell (cx, cy) is at index `(cy+1)·(nx+2) + cx+1`.
+- `makeStock(w, h, t, maxCells = 200 000, minCell = 0.1)` — cell size from the budget (e.g. 200×150 mm → ≈0.39 mm). `resetStock` gives back the uncut block.
+- `carve(st, a, b, r)` — sweeps the tool along a straight move with Z linear: each cell centre within r of the move goes down to the lowest Z of the part of the move within r of it (solved as a quadratic in the move parameter), never below −t. Moves entirely at or above Z 0 cut nothing.
+- `Carver(st, sim).to(time)` — carves along a `core/sim` timeline incrementally as time moves forward; going back resets the block and starts over. The move under way is carved up to the tool. Returns the tool position (`toolAt`).
+
+Invariants: carving only lowers heights; carving the whole job at once or in steps gives the same block (tested).
+Limits: flat end mills only (no V or ball nose); the block is the page (toolpaths outside it are not shown).
+
+**Depends on:** `core/sim`, `core/types`.

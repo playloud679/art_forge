@@ -5,6 +5,8 @@ import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, toRuntime } from
 import { icon } from './icons'
 import { computeFaces, defaultAreas } from '../core/faces'
 import { RAPID_FEED, simulate, toolAt, type Sim } from '../core/sim'
+import { Carver, makeStock } from '../core/stock'
+import { View3D } from './view3d'
 import type { MultiMode, OpKind, OpParams, Shape, ToolpathDef } from '../core/types'
 import type { Editor } from './editor'
 
@@ -158,7 +160,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     $<HTMLButtonElement>('tpdl').disabled = !doc.toolpaths.length
     if (n === 1) {
       const s = stats(sel1[0]!)
-      info.textContent = `${s.moves} movimenti · taglio ${s.cut.toFixed(1)} mm · rapidi ${s.rapid.toFixed(1)} mm · circa ${fmt(s.minutes)}`
+      info.textContent = `${s.moves} movimenti · taglio ${s.cut.toFixed(1)} mm · rapidi ${s.rapid.toFixed(1)} mm · circa ${fmt(s.minutes)}${deep(sel1[0]!.params)}`
     } else info.textContent = `${doc.toolpaths.length} percorsi${n > 1 ? ` · ${n} selezionati` : ''}${doc.toolpaths.length ? ` · circa ${fmt(simulate(simPaths(n ? sel1 : doc.toolpaths)).total)}` : ''}`
     if (sim) { simBuild(); simShow() }   // keep a running simulation on the current toolpaths
     // load the settings of a single selected toolpath into the form, but only when the selection changes
@@ -169,6 +171,8 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   }
 
   const say = (t: string) => { msg.textContent = t }
+  /** A cut deeper than the material also cuts the machine bed: warn (a little extra depth to cut through cleanly is common, so it is not refused). */
+  const deep = (p: OpParams) => p.depth > doc.page.t ? ` · attenzione: ${+(p.depth - doc.page.t).toFixed(2)} mm oltre lo spessore (${doc.page.t} mm)` : ''
 
   function create() {
     const src = doc.selection.length ? doc.selected : doc.shapes
@@ -183,7 +187,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     if (!movesOf(def).length) return say(emptyReason(p, src.length))
     ed.setAreaPick(null)
     doc.checkpoint(); doc.addToolpath(def); doc.emit()
-    say(`Percorso creato da ${src.length} vettori`)
+    say(`Percorso creato da ${src.length} vettori${deep(p)}`)
   }
   /** Why a toolpath came out empty, in words the user can act on. */
   function emptyReason(p: OpParams, n: number) {
@@ -203,7 +207,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     ed.setAreaPick(null)
     doc.checkpoint()
     for (const d of next) doc.replaceToolpath(d)
-    doc.emit(); say(defs.length === 1 ? 'Percorso aggiornato' : `${defs.length} percorsi aggiornati`)
+    doc.emit(); say((defs.length === 1 ? 'Percorso aggiornato' : `${defs.length} percorsi aggiornati`) + deep(p))
   }
   function remove() {
     const ids = [...doc.tpSel]; if (!ids.length) return
@@ -228,7 +232,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     const cfg = parseCon(postTexts[sel.value] ?? '')
     ext = cfg.extension || 'nc'
     const rt = toRuntime(defs)
-    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs) })
+    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs, doc.page.t) })
     $<HTMLTextAreaElement>('out').value = gcode
     const nt = new Set(rt.map(t => t.tool.number)).size
     say(`G-code: ${defs.length} ${defs.length === 1 ? 'percorso' : 'percorsi'}, ${nt} ${nt === 1 ? 'utensile' : 'utensili'}, ${gcode.split(/\r?\n/).length - 1} righe`)
@@ -244,8 +248,27 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     if (!sim) playing = false; else time = Math.min(time, sim.total)
     return !!sim
   }
+  // 3D view: the block (page × thickness) carved up to the simulation time; replaces the 2D canvas while on
+  let v3: View3D | null = null, carver: Carver | null = null, on3d = false
+  function set3d(on: boolean) {
+    if (on && !v3) { try { v3 = new View3D($<HTMLCanvasElement>('cv3')) } catch (e) { say((e as Error).message); on = false } }
+    on3d = on; $('cv3').hidden = !on; $('cv').hidden = on; $('sim3d').setAttribute('aria-pressed', String(on)); $('sim3d').classList.toggle('on', on)
+    if (!on) { carver = null; ed.render() }
+  }
+  function show3d() {
+    if (!on3d || !sim || !v3) return
+    if (carver?.sim !== sim) carver = new Carver(makeStock(doc.page.w, doc.page.h, doc.page.t), sim)   // toolpaths or page changed
+    const at = carver.to(time)
+    v3.show(carver.st, at ? { pos: at.pos, r: sim.paths[at.k]!.diameter / 2 } : null)
+  }
+  $('sim3d').addEventListener('click', () => {
+    if (on3d) return set3d(false)
+    if (!sim) { if (!simBuild()) return say('Crea almeno un percorso'); time = sim!.total }   // nothing simulated yet: show the finished work
+    set3d(true); simShow()
+    if (on3d) say('Vista 3D: trascina per ruotare, rotella per lo zoom, doppio clic per la vista iniziale; «3D» torna al disegno.')
+  })
   function simShow() {
-    ed.sim = sim ? { s: sim, time } : null; ed.render()
+    ed.sim = sim ? { s: sim, time } : null; ed.render(); show3d()
     play.textContent = playing ? '❚❚ Pausa' : '▶ Avvia'
     bar.value = String(sim && sim.total > 0 ? Math.round(time / sim.total * 1000) : 0)
     const at = sim && toolAt(sim, time)
@@ -263,7 +286,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     if (time >= sim!.total) time = 0   // replay from the start
     playing = true; last = performance.now(); simShow(); requestAnimationFrame(tick)
   })
-  $('simstop').addEventListener('click', () => { playing = false; sim = null; time = 0; simShow() })
+  $('simstop').addEventListener('click', () => { playing = false; sim = null; time = 0; set3d(false); simShow() })
   bar.addEventListener('input', () => {
     if (!sim && !simBuild()) return say('Crea almeno un percorso')
     time = sim!.total * +bar.value / 1000; simShow()

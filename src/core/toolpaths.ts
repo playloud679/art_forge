@@ -35,8 +35,8 @@ export function toRuntime(defs: ToolpathDef[]): Toolpath[] {
   })
 }
 
-/** Size of the work area covered by the given toolpaths, and the deepest cut. */
-export function jobOf(defs: ToolpathDef[]) {
+/** Size of the work area covered by the given toolpaths; material height = the thickness when given, else the deepest cut. */
+export function jobOf(defs: ToolpathDef[], thickness = 0) {
   const b = bboxOf(defs.flatMap(d => d.source))
-  return { xSize: b ? b.x1 - b.x0 : 0, ySize: b ? b.y1 - b.y0 : 0, zMaterial: Math.max(0, ...defs.map(d => d.params.depth)), safeZ: defs[0]?.params.safeZ ?? 5 }
+  return { xSize: b ? b.x1 - b.x0 : 0, ySize: b ? b.y1 - b.y0 : 0, zMaterial: thickness > 0 ? thickness : Math.max(0, ...defs.map(d => d.params.depth)), safeZ: defs[0]?.params.safeZ ?? 5 }
 }
