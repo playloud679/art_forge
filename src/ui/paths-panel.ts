@@ -4,7 +4,8 @@ import { parseCon, runPost } from '../core/post'
 import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, originOf, toRuntime } from '../core/toolpaths'
 import { icon } from './icons'
 import { mountToolLibrary } from './tool-library'
-import type { CutData } from '../core/tools'
+import { feedUnit } from './units'
+import { REACH, type CutData } from '../core/tools'
 import { computeFaces, defaultAreas } from '../core/faces'
 import { RAPID_FEED, simulate, toolAt, type Sim } from '../core/sim'
 import { Carver, makeStock } from '../core/stock'
@@ -81,6 +82,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     $('lvc').hidden = k !== 'vcarve'; $('lpass').style.visibility = k === 'vcarve' ? 'hidden' : ''
     $('ldepth').title = k === 'vcarve' ? 'Profondità massima: dove l’area è più larga la punta si ferma qui e pulisce un fondo piatto' : 'Profondità finale'
     $('ldir').hidden = k === 'profile-on'          // on the line: the drawing's direction, no wall to leave material on
+    $('lfin').hidden = k === 'profile-on'
     showTabs()
     $('lmulti').hidden = k === 'drill'; $('multihint').hidden = k === 'drill'
     const m = $<HTMLSelectElement>('multi').value
@@ -124,28 +126,51 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   const lib = mountToolLibrary(doc, (t: Tool, c: CutData) => {
     toolMeta = { shape: t.shape, flutes: t.flutes, angle: t.angle }
     $<HTMLInputElement>('tooln').value = t.name
-    for (const [id, v] of [['dia', t.diameter], ['rpm', c.spindle], ['feed', c.feed], ['plunge', c.plunge], ['step', c.stepover * 100]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    for (const [id, v] of [['dia', t.diameter], ['rpm', c.spindle], ['step', c.stepover * 100]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    setFeeds(c.feed, c.plunge)
     // a V bit carves, a drill drills; a flat or ball cutter picked while on V-carve / drilling switches to a profile
     const k = val('kind') as OpKind
     if (t.shape === 'vbit') { $<HTMLInputElement>('vang').value = String(t.angle ?? 60); setKind('vcarve') }
     else if (t.shape === 'drill') setKind('drill')
     else if (k === 'vcarve' || k === 'drill') setKind('profile-out')
     if (t.shape !== 'vbit') $<HTMLInputElement>('pass').value = String(c.pass)
-    say(`${t.name}: ${c.spindle} giri, ${c.feed} mm/min (tuffo ${c.plunge}), passata ${t.shape === 'vbit' ? '—' : c.pass + ' mm'}`)
-  }, () => ({ name: val('tooln'), shape: toolMeta.shape }))
+    warnDepth()
+    say(`${t.name}: ${c.spindle} giri, ${feedUnit.text(c.feed)} (tuffo ${feedUnit.text(c.plunge)}), passata ${t.shape === 'vbit' ? '—' : c.pass + ' mm'}`)
+  }, () => ({ name: val('tooln'), shape: toolMeta.shape, depth: num('depth') }))
+  $('depth').addEventListener('input', () => lib.render())   // the stickout follows the depth
+  /** The depth warnings shown live under the depth fields, before the toolpath is made. */
+  const warnDepth = () => { $('depthwarn').textContent = deep(params()).replace(/^ · /, '').replace(/ · /g, '\n') }
+  for (const id of ['depth', 'dia']) $(id).addEventListener('input', warnDepth)
+  grid.addEventListener('click', () => warnDepth())        // the kind decides whether the warning applies
   $('tlopen').addEventListener('click', () => { lib.toggle(); $('tlopen').setAttribute('aria-pressed', String(!$('tlib').hidden)); $('tlopen').classList.toggle('on', !$('tlib').hidden) })
   doc.onChange(lib.render)    // the material may have changed (it is part of the project)
+
+  // ---- feed unit: the form shows mm/s or mm/min, toolpaths keep mm/min ----
+  const funit = $<HTMLSelectElement>('funit')
+  /** Put feeds given in mm/min into the form, in the unit shown. */
+  function setFeeds(feed: number, plunge: number) { $<HTMLInputElement>('feed').value = String(feedUnit.show(feed)); $<HTMLInputElement>('plunge').value = String(feedUnit.show(plunge)) }
+  function showUnit() {
+    funit.value = feedUnit.perSec ? 's' : 'min'
+    $('lfeed').title = `Avanzamento (${feedUnit.label})`; $('lplunge').title = `Velocità di tuffo (${feedUnit.label})`
+  }
+  funit.addEventListener('change', () => {
+    const feed = feedUnit.read(num('feed')), plunge = feedUnit.read(num('plunge'))   // in the old unit
+    feedUnit.set(funit.value === 's'); setFeeds(feed, plunge); showUnit(); lib.render(); render()
+  })
+  showUnit(); setFeeds(1000, 300)
 
   function params(): OpParams {
     const k = val('kind') as OpKind
     return {
       kind: val('kind') as OpParams['kind'],
-      tool: { name: val('tooln'), diameter: num('dia'), spindle: num('rpm'), feed: num('feed'), plunge: num('plunge'), ...Object.fromEntries(Object.entries(toolMeta).filter(([, v]) => v !== undefined)) },
+      tool: { name: val('tooln'), diameter: num('dia'), spindle: num('rpm'), feed: feedUnit.read(num('feed')), plunge: feedUnit.read(num('plunge')), ...Object.fromEntries(Object.entries(toolMeta).filter(([, v]) => v !== undefined)) },
       depth: num('depth'), passDepth: num('pass'), safeZ: num('safe'), stepover: num('step') / 100, multi: val('multi') as MultiMode, areas: val('multi') === 'areas' && picked ? [...picked] : undefined,
       ramp: k !== 'drill' && k !== 'vcarve' && num('ramp') > 0 ? num('ramp') : undefined,
       ...(k === 'vcarve' ? { vAngle: num('vang'), vStep: num('vstep') } : {}),
       dir: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && val('dir') === 'conv' ? 'conv' : undefined,
       allowance: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && num('allow') > 0 ? num('allow') : undefined,
+      finishDir: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && val('fdir') ? val('fdir') as 'climb' | 'conv' : undefined,
+      springPass: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && $<HTMLInputElement>('spring').checked ? true : undefined,
       ...(k.startsWith('profile') && Math.floor(num('tabn')) >= 1 ? { tabs: Math.floor(num('tabn')), tabWidth: num('tabw'), tabHeight: num('tabh') } : {}),
     }
   }
@@ -168,10 +193,11 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     $<HTMLInputElement>('tname').value = t.name; $<HTMLInputElement>('tooln').value = p.tool.name
     toolMeta = { shape: p.tool.shape, flutes: p.tool.flutes, angle: p.tool.angle }
     $<HTMLSelectElement>('multi').value = p.multi ?? 'auto'; picked = p.areas ? [...p.areas] : null; setKind(p.kind)
-    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['feed', p.tool.feed], ['plunge', p.tool.plunge], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabn', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2], ['allow', p.allowance ?? 0], ['vang', p.vAngle ?? 60], ['vstep', p.vStep ?? 0.1]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
-    showTabs()
-    $<HTMLSelectElement>('dir').value = p.dir ?? 'climb'
-    if (p.ramp || p.tabs || p.allowance || p.dir === 'conv') $<HTMLDetailsElement>('tpextra').open = true   // show the options this toolpath uses
+    setFeeds(p.tool.feed, p.tool.plunge)
+    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabn', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2], ['allow', p.allowance ?? 0], ['vang', p.vAngle ?? 60], ['vstep', p.vStep ?? 0.1]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    showTabs(); warnDepth()
+    $<HTMLSelectElement>('dir').value = p.dir ?? 'climb'; $<HTMLSelectElement>('fdir').value = p.finishDir ?? ''; $<HTMLInputElement>('spring').checked = !!p.springPass
+    if (p.ramp || p.tabs || p.allowance || p.dir === 'conv' || p.finishDir || p.springPass) $<HTMLDetailsElement>('tpextra').open = true   // show the options this toolpath uses
   }
 
   function render() {
@@ -213,7 +239,15 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
 
   const say = (t: string) => { msg.textContent = t }
   /** A cut deeper than the material also cuts the machine bed: warn (a little extra depth to cut through cleanly is common, so it is not refused). */
-  const deep = (p: OpParams) => p.depth > doc.page.t ? ` · attenzione: ${+(p.depth - doc.page.t).toFixed(2)} mm oltre lo spessore (${doc.page.t} mm)` : ''
+  /**
+   * Warnings about the depth: past the material (it also cuts the bed), or past a flat/ball cutter's typical cutting length
+   * (REACH × Ø: the tool must stick out further and bends much more).
+   */
+  const deep = (p: OpParams) => {
+    const D = p.tool.diameter, sideCut = p.kind !== 'drill' && p.kind !== 'vcarve' && p.tool.shape !== 'vbit' && p.tool.shape !== 'drill'
+    return (p.depth > doc.page.t ? ` · attenzione: ${+(p.depth - doc.page.t).toFixed(2)} mm oltre lo spessore (${doc.page.t} mm)` : '') +
+      (sideCut && D > 0 && p.depth > REACH * D ? ` · attenzione: profondità ${+p.depth.toFixed(2)} mm = ${+(p.depth / D).toFixed(1)} × Ø, oltre il tagliente tipico (${REACH} × Ø = ${+(REACH * D).toFixed(2)} mm): fresa più lunga, più flessione` : '')
+  }
 
   function create() {
     const src = doc.selection.length ? doc.selected : doc.shapes
@@ -313,7 +347,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     play.textContent = playing ? '❚❚ Pausa' : '▶ Avvia'
     bar.value = String(sim && sim.total > 0 ? Math.round(time / sim.total * 1000) : 0)
     const at = sim && toolAt(sim, time)
-    simInfo.textContent = sim ? `${fmt(time)} / ${fmt(sim.total)} · Z ${at ? at.pos.z.toFixed(2) : '–'}` : `Tempi stimati con rapidi a ${RAPID_FEED} mm/min.`
+    simInfo.textContent = sim ? `${fmt(time)} / ${fmt(sim.total)} · Z ${at ? at.pos.z.toFixed(2) : '–'}` : `Tempi stimati con rapidi a ${feedUnit.text(RAPID_FEED)}.`
   }
   function tick(now: number) {
     if (!playing || !sim) return

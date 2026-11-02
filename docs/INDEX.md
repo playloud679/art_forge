@@ -33,6 +33,7 @@ Source-to-doc map (GOLDEN_STD §0). Read the module doc before the source.
 | create-panel | `create-panel.ts` | [ui/create-panel](modules/ui/create-panel.md) |
 | paths-panel | `paths-panel.ts` | [ui/paths-panel](modules/ui/paths-panel.md) |
 | series-panel | `series-panel.ts` | [ui/series-panel](modules/ui/series-panel.md) |
+| units | `units.ts` | [ui/units](modules/ui/units.md) |
 | tool-library | `tool-library.ts` | [ui/tool-library](modules/ui/tool-library.md) |
 | text-panel | `text-panel.ts` | [ui/text-panel](modules/ui/text-panel.md) |
 | view3d | `view3d.ts` | [ui/view3d](modules/ui/view3d.md) |

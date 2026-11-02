@@ -239,25 +239,28 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
   <label id="lmulti">Più figure<select id="multi"><option value="auto">Area tra le figure</option><option value="separate">Ogni figura a sé</option><option value="intersect">Intersezione</option><option value="union">Unione</option><option value="evenodd">Pari/dispari (isole)</option><option value="areas">Scegli aree (Tab)</option></select></label>
   <div class="hint" id="multihint"></div>
   <button type="button" class="b" id="tpareas" hidden style="width:100%;margin-bottom:6px">Scegli aree… (Tab)</button>
-  <div class="settings">Utensile</div>
+  <div class="settings" style="display:flex;justify-content:space-between;align-items:center">Utensile<select id="funit" title="Unità degli avanzamenti mostrati (il G-code resta in mm/min)" aria-label="Unità avanzamenti" style="font-size:11px"><option value="s">mm/s</option><option value="min">mm/min</option></select></div>
   <div class="row" style="grid-template-columns:1fr auto"><input id="tooln" type="text" placeholder="Nome, es. Fresa Ø6" aria-label="Nome utensile"><button class="b" id="tlopen" aria-pressed="false" title="Libreria utensili: scegli forma, materiale e misura; giri e avanzamenti sono calcolati">Libreria…</button></div>
   <div id="tlib" class="tlib" hidden>
    <div id="tlshape" class="opgrid tlshape" role="radiogroup" aria-label="Forma della fresa"></div>
    <label title="Materiale del progetto: giri, avanzamenti e passate dipendono da questo">Materiale<select id="tlmat"></select></label>
-   <div class="tphead"><span>Misura</span><span>giri · mm/min</span></div>
+   <label title="Quanto sporge la fresa dalla pinza (mm). La flessione cresce col cubo della sporgenza: tienila corta. Vuoto = 3 × Ø (min 5 mm)">Sporgenza<input id="tlstick" type="number" min="1" step="1" placeholder="auto (3 × Ø)"></label>
+   <div class="tphead"><span>Misura</span><span id="tlunit">giri · mm/min</span></div>
    <div id="tllist" class="tplist tllist" role="listbox" aria-label="Utensili"></div>
    <div class="settings">La tua macchina (giri mandrino, avanzamento massimo)</div>
    <div class="row c3"><label title="Giri minimi del mandrino">Min<input id="mrmin" type="number" min="0" step="1000"></label><label title="Giri massimi del mandrino">Max<input id="mrmax" type="number" min="0" step="1000"></label><label title="Avanzamento massimo della macchina (mm/min)">F<input id="mfmax" type="number" min="0" step="500"></label></div>
-   <div class="hint">Valori di partenza calcolati dal materiale (velocità di taglio, carico truciolo per tagliente) e limitati dalla tua macchina: provali e regolali.</div>
+   <div class="hint">Valori di partenza calcolati dal materiale (velocità di taglio, carico truciolo per tagliente), limitati dalla tua macchina e dalla flessione della fresa (⇣ = passata o avanzamento ridotti per tenerla entro 0,02 mm): provali e regolali.</div>
   </div>
   <div class="row c2"><label title="Diametro utensile (mm)">Ø<input id="dia" type="number" value="6" step="0.1"></label><label title="Giri al minuto">Giri<input id="rpm" type="number" value="12000"></label></div>
-  <div class="row c2"><label title="Avanzamento (mm/min)">Avanz.<input id="feed" type="number" value="1000"></label><label title="Velocità di tuffo (mm/min)">Tuffo<input id="plunge" type="number" value="300"></label></div>
+  <div class="row c2"><label id="lfeed" title="Avanzamento">Avanz.<input id="feed" type="number" value="1000" step="any"></label><label id="lplunge" title="Velocità di tuffo">Tuffo<input id="plunge" type="number" value="300" step="any"></label></div>
   <div class="settings">Profondità (mm)</div>
   <div class="row c3"><label id="ldepth" title="Profondità finale">Tot.<input id="depth" type="number" value="6" step="0.5"></label><label id="lpass" title="Profondità di ogni passata (foratura: di ogni scarico)">Pass.<input id="pass" type="number" value="3" step="0.5"></label><label title="Z sicura per gli spostamenti">Z sic.<input id="safe" type="number" value="5"></label></div>
+  <div class="hint" id="depthwarn" style="color:#a00"></div>
   <label id="lstep">Stepover %<input id="step" type="number" value="40"></label>
   <div class="row c2" id="lvc"><label title="Angolo della punta a V (gradi, angolo intero: 60°, 90°…)">Angolo V<input id="vang" type="number" value="60" min="1" max="179" step="1"></label><label title="Distanza tra i contorni successivi (mm): più piccola = superficie più liscia, lavorazione più lunga">Passo<input id="vstep" type="number" value="0.1" min="0.02" step="0.05"></label></div>
   <details id="tpextra"><summary>Opzioni di taglio</summary>
    <div class="row c2" id="ldir"><label title="Con mandrino orario. Concorde: finitura migliore, è la scelta abituale sui router. Discorde: più sicura su macchine con giochi.">Direz.<select id="dir"><option value="climb">Concorde</option><option value="conv">Discorde</option></select></label><label title="Sovrametallo laterale (mm): la sgrossatura resta a questa distanza dalla parete, poi un giro di finitura alla profondità finale la porta a misura (0 = nessuno)">Sovram.<input id="allow" type="number" value="0" min="0" step="0.1"></label></div>
+   <div class="row c2" id="lfin"><label title="Direzione del giro di finitura (sovrametallo e passata a vuoto). Sui router con giochi o frese sottili: sgrossatura concorde, finitura discorde">Finit.<select id="fdir"><option value="">Come sgross.</option><option value="climb">Concorde</option><option value="conv">Discorde</option></select></label><label title="Un giro in più alla profondità finale sul contorno finito: toglie quello che la flessione della fresa ha lasciato"><input id="spring" type="checkbox">Passata a vuoto</label></div>
    <label id="lramp" title="Lunghezza lungo il contorno su cui l’utensile scende in diagonale a ogni passata (0 = tuffo verticale)">Rampa (mm)<input id="ramp" type="number" value="0" min="0" step="1"></label>
    <label id="ltabs" title="Ponti di materiale che tengono il pezzo attaccato alla lastra (0 = nessuno)">Ponticelli<input id="tabn" type="number" value="0" min="0" step="1"></label>
    <div class="row c2"><label id="ltabw" title="Larghezza del ponte di materiale (mm)">Largh.<input id="tabw" type="number" value="6" min="0" step="0.5"></label><label id="ltabh" title="Altezza del ponte sopra il fondo del taglio (mm)">Alt.<input id="tabh" type="number" value="2" min="0" step="0.5"></label></div>

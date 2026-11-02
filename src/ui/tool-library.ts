@@ -2,14 +2,15 @@
 // The tool library inside the Percorsi panel: shape first, then material; every size of that shape listed with the
 // cutting data computed for the material and the machine. A click puts the tool and its data into the toolpath form.
 import type { Doc } from '../core/doc'
-import { cutData, DEFAULT_MACHINE, LIBRARY, MATERIALS, materialById, SHAPE_LABEL, type CutData, type Machine } from '../core/tools'
+import { cutData, DEFAULT_MACHINE, defaultStickout, LIBRARY, MATERIALS, materialById, SHAPE_LABEL, type CutData, type Machine } from '../core/tools'
 import type { Tool, ToolShape } from '../core/types'
 import { icon } from './icons'
+import { feedUnit } from './units'
 
 const MACHINE_KEY = 'artforge.machine'
 const fmt = (n: number) => n.toLocaleString('it-IT')
 
-export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void, current: () => { name: string; shape?: ToolShape }) {
+export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void, current: () => { name: string; shape?: ToolShape; depth: number }) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
   const box = $('tlib'), list = $('tllist'), mat = $<HTMLSelectElement>('tlmat'), shapes = $('tlshape')
   let shape: ToolShape = 'flat'
@@ -29,6 +30,7 @@ export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void,
   }
 
   for (const m of MATERIALS) { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; mat.append(o) }
+  $('tlstick').addEventListener('input', () => render())
   // the material belongs to the project (saved with it, next to the thickness)
   mat.addEventListener('change', () => { doc.page = { ...doc.page, mat: mat.value }; doc.emit() })
 
@@ -43,13 +45,17 @@ export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void,
     const m = materialById(doc.page.mat), cur = current()
     mat.value = m.id
     shapes.querySelectorAll<HTMLButtonElement>('.op').forEach(b => { const on = b.dataset.s === shape; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) })
+    $('tlunit').textContent = `giri · ${feedUnit.label}`
     list.replaceChildren()
+    const stick = parseFloat($<HTMLInputElement>('tlstick').value) || undefined
     for (const t of LIBRARY.filter(x => x.shape === shape)) {
-      const c = cutData(t, m, machine)
+      // the cutter sticks out at least as far as it has to go down (plus 1 mm), whatever is typed
+      const L = Math.max(stick ?? defaultStickout(t.diameter), cur.depth + 1), c = cutData(t, m, machine, L)
       const row = document.createElement('div'); row.className = 'tprow' + (t.name === cur.name ? ' sel' : ''); row.setAttribute('role', 'option')
-      row.title = `${t.name} in ${m.name}: ${fmt(c.spindle)} giri/min, avanzamento ${fmt(c.feed)} mm/min, tuffo ${fmt(c.plunge)} mm/min, passata ${fmt(c.pass)} mm`
+      row.title = `${t.name} in ${m.name}: ${fmt(c.spindle)} giri/min, avanzamento ${feedUnit.text(c.feed)}, tuffo ${feedUnit.text(c.plunge)}, passata ${fmt(c.pass)} mm` +
+        (t.shape === 'drill' ? '' : `\nFlessione stimata ${c.deflection.toFixed(3).replace('.', ',')} mm con ${fmt(L)} mm di sporgenza` + (c.limited ? ' — passata/avanzamento ridotti per tenerla entro 0,02 mm' : ''))
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = t.name
-      const v = document.createElement('span'); v.className = 'tlv'; v.textContent = `${fmt(c.spindle)} · ${fmt(c.feed)}`
+      const v = document.createElement('span'); v.className = 'tlv'; v.textContent = `${c.limited ? '⇣ ' : ''}${fmt(c.spindle)} · ${fmt(feedUnit.show(c.feed))}`
       row.append(nm, v)
       row.addEventListener('click', () => { apply({ ...t }, c); render() })
       list.append(row)

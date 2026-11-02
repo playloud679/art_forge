@@ -58,3 +58,20 @@ test('peck drilling: out to safe Z after each peck, then fast back down to just 
   const m = generate([sq], P('drill', { depth: 6, passDepth: 2 })).moves
   expect(m.map(q => `${q.kind[0]}${q.z}`).join(' ')).toBe('r5 p-2 r5 r-1.5 p-4 r5 r-3.5 p-6 r5')
 })
+
+test('finishing direction: climb roughing, conventional finishing lap', () => {
+  const L = laps(generate([sq], P('profile-out', { allowance: 0.5, finishDir: 'conv' })).moves)
+  expect(Math.sign(turn(L[0]!))).toBe(-1)                 // roughing: climb (clockwise around the part)
+  expect(Math.sign(turn(L[2]!))).toBe(1)                  // finishing: conventional
+  const pk = laps(generate([sq], P('pocket', { allowance: 0.5, finishDir: 'conv' })).moves)
+  expect(Math.sign(turn(pk[0]!))).toBe(1); expect(Math.sign(turn(pk[pk.length - 1]!))).toBe(-1)
+})
+
+test('spring pass: one more full-depth lap on the finished contour, with or without allowance', () => {
+  const a = laps(generate([sq], P('profile-out', { allowance: 0.5, springPass: true })).moves)
+  expect(a).toHaveLength(4)
+  expect(maxX(a[3]!)).toBeCloseTo(103, 1); expect(Math.min(...a[3]!.map(q => q.z))).toBe(-6)
+  const b = laps(generate([sq], P('profile-out', { springPass: true, finishDir: 'conv' })).moves)
+  expect(b).toHaveLength(3); expect(Math.sign(turn(b[2]!))).toBe(1)
+  expect(laps(generate([sq], P('pocket', { springPass: true })).moves).at(-1)!.every(q => q.z === -6 || q.kind === 'plunge')).toBe(true)
+})

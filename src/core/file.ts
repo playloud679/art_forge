@@ -61,6 +61,7 @@ function cleanParams(o: any): OpParams {
     ramp: opt(o?.ramp), tabs: Number.isInteger(o?.tabs) && o.tabs > 0 ? o.tabs : undefined, tabWidth: opt(o?.tabWidth), tabHeight: opt(o?.tabHeight),
     // direction and allowance: optional, absent before 0.8.0 (= climb, no allowance)
     dir: o?.dir === 'conv' ? 'conv' : undefined, allowance: opt(o?.allowance),
+    finishDir: o?.finishDir === 'conv' || o?.finishDir === 'climb' ? o.finishDir : undefined, springPass: o?.springPass === true ? true : undefined,
     // V-carve (0.11.0): bit angle within (0°, 180°), contour step
     vAngle: isNum(o?.vAngle) && o.vAngle > 0 && o.vAngle < 180 ? o.vAngle : undefined, vStep: opt(o?.vStep),
   }

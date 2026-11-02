@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-11-02
+
+### Fixed
+- **Libreria utensili**: the deflection was estimated with the automatic stickout (3 × Ø, at least 5 mm) even when the toolpath goes deeper, e.g. a Ø1.5 cutter 6 mm deep. The stickout used is now at least the total depth + 1 mm, and the list updates when the depth changes.
+
+### Added
+- **Depth warning**: a flat or ball cutter asked to go deeper than its typical cutting length (3 × Ø) gets a warning — live under the depth fields, and when the toolpath is created or updated (e.g. «profondità 6 mm = 4 × Ø, oltre il tagliente tipico»). «Tot.» is the toolpath's depth chosen by the user (6 mm by default), not a library value.
+- **Docs/Test**: `core/tools`, `ui/tool-library`, `ui/paths-panel` docs updated; `VERSION`, `package.json`, README badge set to 0.13.2. Validation: `npm test` 160/160 passed, `npm run build` ok; headless Chrome, MDF, depth 6: Ø1.5 → stickout 7 mm, pass 0.75, warning shown; Ø6 → no warning; no errors.
+
+## [0.13.1] - 2026-11-02
+
+### Changed
+- **Avanzamenti in mm/s**: the Avanz. / Tuffo fields, the tool library and the messages show feeds in mm/s by default; a small «mm/s ↔ mm/min» selector next to «Utensile» switches (remembered in the browser) and converts the values in the form. Toolpaths, project files and G-code stay in mm/min.
+- **Docs/Test**: new `docs/modules/ui/units.md`; `docs/INDEX.md`, `ui/paths-panel`, `ui/tool-library` docs updated; `VERSION`, `package.json`, README badge set to 0.13.1. Validation: `npm test` 160/160 passed, `npm run build` ok; headless Chrome: Ø6 in MDF → fields 100 / 30 mm/s, toolpath saved with 6000 / 1800 mm/min, G-code F6000, switch to mm/min → 6000 / 1800; no errors.
+
+## [0.13.0] - 2026-11-02
+
+### Fixed
+- **Libreria utensili**: far too aggressive data for small cutters (e.g. Ø1 in MDF: 3210 mm/min and 1 mm per pass, enough to bend or break it). The chip load now grows with the diameter as in the makers' charts (D^1.3 instead of D^0.8: Ø1 in MDF → 1310 mm/min) and cutters under Ø3 never go deeper than half their diameter per pass.
+
+### Added
+- **Deflection limit** in the tool library: the tool's sideways bend is estimated as a cantilever (cutting force = material's specific force × depth × chip; stiffness from the diameter⁴, the stickout³); above 0.02 mm the depth per pass and then the feed are reduced, marked «⇣», with the estimate in the tooltip. New **Sporgenza** field (stickout from the collet; empty = 3 × Ø).
+- **Material FR4 / PCB** (fibreglass board).
+- **Finishing direction** («Finit.»: as roughing, climb, conventional) and **spring pass** («Passata a vuoto»: one more full-depth lap on the finished contour) for profiles and pockets — the usual cure for a cut that shifts sideways and flips side with the direction: climb roughing with allowance, then a light conventional finish and a spring pass.
+
+### Notes
+- **File format**: new optional params `finishDir`, `springPass`; `FILE_VERSION` stays 1.
+- **Docs/Test**: `core/tools`, `ui/tool-library`, `core/types`, `core/file`, `core/toolpath`, `ui/paths-panel` docs updated; deflection, small-cutter and FR4 tests in `tests/tools.test.ts`, finishing-direction and spring-pass tests in `tests/cutting.test.ts`; `VERSION`, `package.json`, README badge set to 0.13.0. Validation: `npm test` 160/160 passed, `npm run build` ok; headless Chrome: Ø1 in hardwood with 20 mm stickout → «⇣», 0.1 mm per pass, 930 mm/min, deflection 0.020 mm; profile with allowance 0.3, conventional finish and spring pass saved; no errors.
+
 ## [0.12.0] - 2026-11-02
 
 ### Added

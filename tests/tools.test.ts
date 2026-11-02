@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutData, LIBRARY, MATERIALS, materialById, type Machine } from '../src/core/tools'
+import { cutData, deflection, LIBRARY, MATERIALS, materialById, type Machine } from '../src/core/tools'
 
 const m = (id: string) => materialById(id)
 const tool = (name: string) => LIBRARY.find(t => t.name === name)!
@@ -26,7 +26,8 @@ describe('cutData', () => {
     expect(c.feed).toBe(6000); expect(c.plunge).toBe(1800)
     const tiny = cutData(tool('Piana Ø1 2T'), m('mdf'))
     expect(tiny.spindle).toBe(24000)
-    expect(tiny.feed).toBe(3210)                         // 24000 · 2 · 0.28 · (1/6)^0.8 = 3206
+    expect(tiny.feed).toBe(1310)                         // 24000 · 2 · 0.28 · (1/6)^1.3 = 1309
+    expect(tiny.pass).toBe(0.5)                          // under Ø3: at most half the diameter per pass
   })
   it('aluminium: slow, small chips, shallow passes', () => {
     const c = cutData(tool('Piana Ø6 1T'), m('alu'), open)
@@ -39,5 +40,25 @@ describe('cutData', () => {
   it('V bits and ball noses', () => {
     expect(cutData(tool('A V 90° Ø12'), m('mdf'), open).spindle).toBe(21200)   // like a Ø6: half the diameter
     expect(cutData(tool('Sferica Ø6 2T'), m('mdf'), open).stepover).toBe(0.15)
+  })
+})
+
+describe('deflection', () => {
+  it('a cantilever: 16× stiffer at twice the diameter, 8× bendier at twice the stickout, linear in the force', () => {
+    const d = deflection(2, 10, 40, 1, 0.05)
+    expect(deflection(4, 10, 40, 1, 0.05)).toBeCloseTo(d / 16, 10)
+    expect(deflection(2, 20, 40, 1, 0.05)).toBeCloseTo(d * 8, 10)
+    expect(deflection(2, 10, 40, 2, 0.05)).toBeCloseTo(d * 2, 10)
+  })
+  it('a long, thin cutter gets a shallower pass, then a lighter feed, to stay within 0.02 mm', () => {
+    const t = LIBRARY.find(x => x.name === 'Piana Ø1 2T')!
+    const short = cutData(t, materialById('hardwood'), undefined, 5), long = cutData(t, materialById('hardwood'), undefined, 20)
+    expect(short.limited).toBe(false)
+    expect(long.limited).toBe(true); expect(long.deflection).toBeLessThanOrEqual(0.0200001)
+    expect(long.pass).toBeLessThan(short.pass); expect(long.feed).toBeLessThanOrEqual(short.feed)
+  })
+  it('FR4 is in the list, with PCB-like data for a Ø1 cutter', () => {
+    const c = cutData(LIBRARY.find(x => x.name === 'Piana Ø1 2T')!, materialById('fr4'))
+    expect(c.feed).toBeLessThan(400); expect(c.pass).toBeLessThanOrEqual(0.3)
   })
 })

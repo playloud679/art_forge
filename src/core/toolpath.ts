@@ -258,8 +258,8 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
     }
   } else if (p.kind === 'pocket') {
     // rings: outer boundaries (counter-clockwise) have the wall outside, islands (clockwise) inside
-    const allow = Math.max(0, p.allowance ?? 0)
-    const lap = (ring: Poly, z: number, o: RingOpts) => { if (ring.length > 2) moves.push(...ringMoves(orient(ring, area(ring) > 0, p.dir), z, p, true, o)) }
+    const allow = Math.max(0, p.allowance ?? 0), fdir = p.finishDir ?? p.dir, laps = (allow > 0 ? 1 : 0) + (p.springPass ? 1 : 0)
+    const lap = (ring: Poly, z: number, o: RingOpts, dir = p.dir) => { if (ring.length > 2) moves.push(...ringMoves(orient(ring, area(ring) > 0, dir), z, p, true, o)) }
     for (const polys of areas) {
       levels.forEach((z, li) => {
         const o: RingOpts = { ...NO_EXTRAS, zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0 }
@@ -269,7 +269,8 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
           rings = offsetPolys(rings, -p.stepover * p.tool.diameter)
         }
       })
-      if (allow > 0) for (const ring of offsetPolys(polys, -r)) lap(ring, -p.depth, NO_EXTRAS)   // finishing lap on the walls
+      // finishing lap on the walls (allowance), then the spring pass: same contour, full depth, finishing direction
+      for (let k = 0; k < laps; k++) for (const ring of offsetPolys(polys, -r)) lap(ring, -p.depth, NO_EXTRAS, fdir)
     }
   } else {
     const delta = p.kind === 'profile-out' ? r : p.kind === 'profile-in' ? -r : 0
@@ -277,16 +278,19 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
     type Ring = { ring: Poly; closed: boolean }
     // Holes (clockwise contours) offset the opposite way so the tool stays on the same side of the material; a ring that
     // shrank from its contour has the wall outside. On the line (delta 0) the drawing's own direction is kept.
-    const ringsAt = (d: number): Ring[] => {
+    const ringsAt = (d: number, dir = p.dir): Ring[] => {
       const out: Ring[] = []
       if (d === 0) shapes.forEach(s => out.push({ ring: s.pts, closed: s.closed }))
       else for (const polys of areas) for (const c of polys) {
         const s = area(c) > 0 ? d : -d
-        offsetPolys([c], s).forEach(o => out.push({ ring: orient(o, s < 0, p.dir), closed: true }))
+        offsetPolys([c], s).forEach(o => out.push({ ring: orient(o, s < 0, dir), closed: true }))
       }
       return out
     }
-    const finish = ringsAt(delta), rough = allow > 0 ? ringsAt(delta + Math.sign(delta) * allow) : finish
+    // finishing laps: one for the allowance, one more for the spring pass, in the finishing direction
+    const fdir = p.finishDir ?? p.dir, laps = (allow > 0 ? 1 : 0) + (p.springPass ? 1 : 0)
+    const rough = ringsAt(delta + Math.sign(delta) * allow)
+    const finish = allow > 0 || (laps && fdir !== p.dir) ? ringsAt(delta, fdir) : rough
     // tabs: only when they are lower than the full depth; passes above the tab top cut the whole contour
     const tabH = p.tabHeight ?? 0, useTabs = (p.tabs ?? 0) >= 1 && tabH > 0 && tabH < p.depth, tabZ = -p.depth + tabH
     const finTabs = finish.map(({ ring, closed: c }) => useTabs ? tabIntervals(perimeter(ring, c), p.tabs!, p.tabWidth ?? 0, p.tool.diameter) : [])
@@ -300,7 +304,7 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
     levels.forEach((z, li) => rough.forEach(({ ring, closed: c }, ri) => {
       if (ring.length > 1) moves.push(...ringMoves(ring, z, p, c, { zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0, tabs: roughTabs[ri]!, tabZ }))
     }))
-    if (allow > 0) finish.forEach(({ ring, closed: c }, ri) => {
+    for (let k = 0; k < laps; k++) finish.forEach(({ ring, closed: c }, ri) => {
       if (ring.length > 1) moves.push(...ringMoves(ring, -p.depth, p, c, { ...NO_EXTRAS, tabs: finTabs[ri]!, tabZ }))
     })
   }

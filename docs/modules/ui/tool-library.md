@@ -5,8 +5,10 @@
 `mountToolLibrary(doc, apply, current)` → `{ toggle, render }` — the «Libreria…» box in the Percorsi panel's Utensile section (not an ArtCAM-style database dialog):
 
 1. **Forma** — four buttons (Piana, Sferica, A V, Punta); opens on the shape of the tool being edited.
-2. **Materiale** — the project's material (`doc.page.mat`, saved with the project).
-3. **Sizes** of that shape, each with spindle speed and feed computed by `core/tools.cutData` for the material and the machine (tooltip: plunge and depth per pass). A click calls `apply(tool, data)`; the current tool is highlighted.
+2. **Materiale** — the project's material (`doc.page.mat`, saved with the project); **Sporgenza** — the stickout from the collet used by the deflection limit (empty = 3 × Ø, at least 5 mm); never less than the toolpath's total depth + 1 mm (`current().depth`), since the tool must reach that deep — the list refreshes when the depth changes.
+3. **Sizes** of that shape, each with spindle speed and feed computed by `core/tools.cutData` for the material and the machine (tooltip: plunge, depth per pass and the estimated deflection; «⇣» marks values reduced to keep the deflection within 0.02 mm). A click calls `apply(tool, data)`; the current tool is highlighted.
 4. **The machine's limits** (min/max rpm, max feed) — the user's, remembered in `localStorage` `artforge.machine`.
 
-**Depends on:** `core/tools`, `core/doc`, `ui/icons`.
+Feeds are shown in the unit chosen in the panel (`ui/units`).
+
+**Depends on:** `core/tools`, `core/doc`, `ui/icons`, `ui/units`.

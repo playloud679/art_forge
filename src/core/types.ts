@@ -47,6 +47,10 @@ export interface OpParams {
   dir?: 'climb' | 'conv'
   /** Side allowance in mm (profiles out/in and pockets): roughing stays this far from the wall, then one finishing lap at full depth cuts it. */
   allowance?: number
+  /** Direction of the finishing lap(s), when different from the roughing one (e.g. climb roughing, conventional finish on a router with play). */
+  finishDir?: 'climb' | 'conv'
+  /** One more lap at full depth on the finished contour (spring pass): it removes what the tool's bending left. */
+  springPass?: boolean
   /** V-carve: included angle of the V bit in degrees (60 by default); `depth` is the maximum depth (flat bottom where the area is wider). */
   vAngle?: number
   /** V-carve: distance in mm between successive inward contours (0.1 by default; smaller = smoother, slower). */
