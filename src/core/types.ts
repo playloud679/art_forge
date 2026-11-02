@@ -6,7 +6,8 @@ export type OriginXY = 'bl' | 'br' | 'tl' | 'tr' | 'c'
  * Work area in mm: width, height and material thickness (t, along Z). Inside ArtForge the top of the material is Z 0 and
  * the page's bottom-left corner is X/Y 0; `xy` and `z0` only move the zero of the exported G-code (absent = 'bl', 'top').
  */
-export interface Page { w: number; h: number; t: number; xy?: OriginXY; z0?: 'top' | 'bottom' }
+/** `mat`: the material (an id of `core/tools` MATERIALS), used to compute cutting data. */
+export interface Page { w: number; h: number; t: number; xy?: OriginXY; z0?: 'top' | 'bottom'; mat?: string }
 export type Poly = Pt[]
 
 export interface Shape { id: number; pts: Poly; closed: boolean; color?: string }
@@ -14,11 +15,14 @@ export interface Shape { id: number; pts: Poly; closed: boolean; color?: string 
 export type MoveKind = 'rapid' | 'feed' | 'plunge'
 export interface Move { kind: MoveKind; x: number; y: number; z: number }
 
-export interface Tool { name: string; diameter: number; spindle: number; feed: number; plunge: number; number?: number }
+/** Tool shapes: flat end mill, ball nose, V bit, drill. */
+export type ToolShape = 'flat' | 'ball' | 'vbit' | 'drill'
+/** A cutting tool; `shape` (flat when absent), `flutes` and the V bit's included `angle` come from the library (0.12.0). */
+export interface Tool { name: string; diameter: number; spindle: number; feed: number; plunge: number; number?: number; shape?: ToolShape; flutes?: number; angle?: number }
 
 export interface Toolpath { name: string; tool: Tool; moves: Move[] }
 
-export type OpKind = 'profile-out' | 'profile-in' | 'profile-on' | 'pocket' | 'drill'
+export type OpKind = 'profile-out' | 'profile-in' | 'profile-on' | 'pocket' | 'drill' | 'vcarve'
 /** How several selected closed figures combine into the area to machine. 'auto' = the area between the figures (outer minus inner) when one lies inside another; otherwise each figure on its own (a pocket also treats overlaps as even-odd). */
 export type MultiMode = 'auto' | 'separate' | 'intersect' | 'union' | 'evenodd' | 'areas'
 export interface OpParams {
@@ -43,6 +47,10 @@ export interface OpParams {
   dir?: 'climb' | 'conv'
   /** Side allowance in mm (profiles out/in and pockets): roughing stays this far from the wall, then one finishing lap at full depth cuts it. */
   allowance?: number
+  /** V-carve: included angle of the V bit in degrees (60 by default); `depth` is the maximum depth (flat bottom where the area is wider). */
+  vAngle?: number
+  /** V-carve: distance in mm between successive inward contours (0.1 by default; smaller = smoother, slower). */
+  vStep?: number
 }
 
 /** A toolpath as stored in the document: its settings and a snapshot of the vectors it was made from. */

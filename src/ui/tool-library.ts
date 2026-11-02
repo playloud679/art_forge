@@ -1,0 +1,69 @@
+// Docs: docs/modules/ui/tool-library.md
+// The tool library inside the Percorsi panel: shape first, then material; every size of that shape listed with the
+// cutting data computed for the material and the machine. A click puts the tool and its data into the toolpath form.
+import type { Doc } from '../core/doc'
+import { cutData, DEFAULT_MACHINE, LIBRARY, MATERIALS, materialById, SHAPE_LABEL, type CutData, type Machine } from '../core/tools'
+import type { Tool, ToolShape } from '../core/types'
+import { icon } from './icons'
+
+const MACHINE_KEY = 'artforge.machine'
+const fmt = (n: number) => n.toLocaleString('it-IT')
+
+export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void, current: () => { name: string; shape?: ToolShape }) {
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+  const box = $('tlib'), list = $('tllist'), mat = $<HTMLSelectElement>('tlmat'), shapes = $('tlshape')
+  let shape: ToolShape = 'flat'
+
+  // the machine's limits are the user's, not the project's: remembered in this browser
+  let machine: Machine = { ...DEFAULT_MACHINE }
+  try { machine = { ...machine, ...JSON.parse(localStorage.getItem(MACHINE_KEY) ?? '{}') } } catch { /* not available */ }
+  const mIds: [keyof Machine, string][] = [['rpmMin', 'mrmin'], ['rpmMax', 'mrmax'], ['feedMax', 'mfmax']]
+  for (const [k, id] of mIds) {
+    const el = $<HTMLInputElement>(id); el.value = String(machine[k])
+    el.addEventListener('change', () => {
+      const v = parseFloat(el.value); if (v > 0) machine[k] = v; else el.value = String(machine[k])
+      if (machine.rpmMin > machine.rpmMax) [machine.rpmMin, machine.rpmMax] = [machine.rpmMax, machine.rpmMin]
+      try { localStorage.setItem(MACHINE_KEY, JSON.stringify(machine)) } catch { /* not remembered */ }
+      render()
+    })
+  }
+
+  for (const m of MATERIALS) { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; mat.append(o) }
+  // the material belongs to the project (saved with it, next to the thickness)
+  mat.addEventListener('change', () => { doc.page = { ...doc.page, mat: mat.value }; doc.emit() })
+
+  for (const s of Object.keys(SHAPE_LABEL) as ToolShape[]) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.dataset.s = s; b.title = `Frese ${SHAPE_LABEL[s].toLowerCase()}`
+    b.setAttribute('role', 'radio'); b.innerHTML = icon('tool-' + s, 22) + `<span>${SHAPE_LABEL[s]}</span>`
+    b.addEventListener('click', () => { shape = s; render() }); shapes.append(b)
+  }
+
+  function render() {
+    if (box.hidden) return
+    const m = materialById(doc.page.mat), cur = current()
+    mat.value = m.id
+    shapes.querySelectorAll<HTMLButtonElement>('.op').forEach(b => { const on = b.dataset.s === shape; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) })
+    list.replaceChildren()
+    for (const t of LIBRARY.filter(x => x.shape === shape)) {
+      const c = cutData(t, m, machine)
+      const row = document.createElement('div'); row.className = 'tprow' + (t.name === cur.name ? ' sel' : ''); row.setAttribute('role', 'option')
+      row.title = `${t.name} in ${m.name}: ${fmt(c.spindle)} giri/min, avanzamento ${fmt(c.feed)} mm/min, tuffo ${fmt(c.plunge)} mm/min, passata ${fmt(c.pass)} mm`
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = t.name
+      const v = document.createElement('span'); v.className = 'tlv'; v.textContent = `${fmt(c.spindle)} · ${fmt(c.feed)}`
+      row.append(nm, v)
+      row.addEventListener('click', () => { apply({ ...t }, c); render() })
+      list.append(row)
+    }
+  }
+
+  return {
+    /** Show or hide the library; it opens on the shape of the tool being edited. */
+    toggle() {
+      box.hidden = !box.hidden
+      const s = current().shape; if (s) shape = s
+      render()
+      if (!box.hidden) box.scrollIntoView({ block: 'nearest' })
+    },
+    render,
+  }
+}

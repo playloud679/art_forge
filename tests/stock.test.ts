@@ -60,3 +60,13 @@ describe('Carver', () => {
     expect(zAt(c.st, 50, 25)).toBe(0)
   })
 })
+
+describe('ball nose', () => {
+  it('leaves a round-bottomed groove', () => {
+    const st = makeStock(100, 50, 10, 5000)
+    carve(st, mv('feed', 10, 25.5, -3), mv('feed', 90, 25.5, -3), 3, 0, true)
+    expect(zAt(st, 50, 25.5)).toBeCloseTo(-3)
+    expect(zAt(st, 50, 27.5)).toBeCloseTo(-3 + 3 - Math.sqrt(9 - 4))   // 2 mm aside
+    expect(zAt(st, 50, 29.5)).toBe(0)
+  })
+})

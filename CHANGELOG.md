@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-02
+
+### Added
+- **Libreria utensili** (Percorsi → Utensile → «Libreria…»): choose the **shape** (flat end mill, ball nose, V bit, drill), then the **material** (12: softwood, hardwood, MDF, plywood, acrylic, polycarbonate, PVC foam, HDPE/POM, aluminium composite, aluminium, brass, foam), then the size: 50 tools (flat Ø1–12 with 1, 2 or 3 flutes, ball Ø1–12, V bits 20°–120°, drills Ø1–10), each with spindle speed and feed already computed. A click fills the tool, rpm, feed, plunge, stepover and depth per pass; a V bit switches to V-carve (with its angle), a drill to drilling.
+- **Cutting data by formula** (`core/tools.cutData`): spindle = cutting speed ÷ (π·Ø) within the spindle range; feed = rpm × flutes × chip load (scaled by diameter); plunge and depth per pass from the material; capped by **your machine's limits** (min/max rpm, max feed — remembered in the browser).
+- **Material** saved with the project; tool **shape, flutes, V angle** saved with each toolpath.
+- **3D**: ball noses carve a round groove; a V bit cuts a cone in any toolpath, not only V-carve.
+
+### Notes
+- **File format**: new optional `page.mat`, `tool.shape`, `tool.flutes`, `tool.angle`; `FILE_VERSION` stays 1.
+- **Docs/Test**: new `docs/modules/core/tools.md`, `ui/tool-library.md`, `tests/tools.test.ts`, ball-nose test in `tests/stock.test.ts`; `docs/INDEX.md`, `core/types`, `core/file`, `core/stock`, `core/sim`, `ui/paths-panel` docs updated; `VERSION`, `package.json`, README badge set to 0.12.0. Validation: `npm test` 155/155 passed, `npm run build` ok; headless Chrome: library opened, MDF chosen (saved in the project), «A V 90° Ø12» picked → V-carve, 90°, 21 200 rpm, 6000 mm/min (capped); aluminium «Piana Ø6 1T» → profile, 10 600 rpm, 530 mm/min, plunge 110, pass 1.2; no errors.
+
+## [0.11.0] - 2026-11-02
+
+### Added
+- **V-carve** toolpath (Percorsi, new button): engraving with a V bit — inward contours every «Passo» mm, each as deep as needed for the bit to touch the edge at the surface (depth = distance ÷ tan(half angle)), so narrow strokes come to a sharp V and wider ones go down to «Tot.» (maximum depth) and are then cleared flat. «Angolo V» is the bit's included angle (60° default). Works on text, letters with holes and any closed vectors.
+- **V-carve**: one letter (piece) at a time, each contour linked to the next by a short feed instead of going up to safe Z: on 30 mm Arial text «ArtForge» rapids drop from 10.4 m to 2.1 m, estimated time from 16:37 to 13:51.
+- **Simulation / 3D**: V bits carve a cone (`core/stock.carve` with `vTan`), so the 3D view shows real V grooves.
+- **Core**: `components` (pieces of an area with their holes), `startNear`.
+
+### Notes
+- **File format**: new kind `vcarve`, params `vAngle`, `vStep`; `FILE_VERSION` stays 1.
+- **Docs/Test**: `core/types`, `core/file`, `core/toolpath`, `core/stock`, `core/sim`, `ui/paths-panel` docs and `docs/INDEX.md` updated; new `tests/vcarve.test.ts` (depth law, maximum depth, links, file round trip, V groove and cone carving, components); `VERSION`, `package.json`, README badge set to 0.11.0. Validation: `npm test` 147/147 passed, `npm run build` ok; headless Chrome: Arial text → V-carve (Ø12, 60°, max 4 mm) → 3D view shows the engraved V letters; no errors.
+
 ## [0.10.6] - 2026-11-02
 
 ### Fixed

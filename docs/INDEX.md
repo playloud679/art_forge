@@ -12,13 +12,14 @@ Source-to-doc map (GOLDEN_STD §0). Read the module doc before the source.
 | dims | `dims.ts` | [core/dims](modules/core/dims.md) | `dims` |
 | entry | `entry.ts` | [core/entry](modules/core/entry.md) | `entry` |
 | faces | `faces.ts` | [core/faces](modules/core/faces.md) | `faces` |
-| toolpath | `toolpath.ts`, `toolpaths.ts` | [core/toolpath](modules/core/toolpath.md) | `core`, `faces`, `toolpaths`, `tabs`, `cutting` |
+| toolpath | `toolpath.ts`, `toolpaths.ts` | [core/toolpath](modules/core/toolpath.md) | `core`, `faces`, `toolpaths`, `tabs`, `cutting`, `vcarve` |
 | sim | `sim.ts` | [core/sim](modules/core/sim.md) | `sim` |
-| stock | `stock.ts` | [core/stock](modules/core/stock.md) | `stock` |
+| stock | `stock.ts` | [core/stock](modules/core/stock.md) | `stock`, `vcarve` |
 | post | `post.ts`, `../postp/*.con` | [core/post](modules/core/post.md) | `core`, `toolpaths` |
 | file | `file.ts` | [core/file](modules/core/file.md) | `file` |
 | doc | `doc.ts` | [core/doc](modules/core/doc.md) | `file`, `ops`, `toolpaths` |
 | dxf | `dxf.ts` | [core/dxf](modules/core/dxf.md) | — |
+| tools | `tools.ts` | [core/tools](modules/core/tools.md) | `tools` |
 | svg | `svg.ts` | [core/svg](modules/core/svg.md) | `svg` |
 | font | `font.ts` | [core/font](modules/core/font.md) | `font` |
 
@@ -32,6 +33,7 @@ Source-to-doc map (GOLDEN_STD §0). Read the module doc before the source.
 | create-panel | `create-panel.ts` | [ui/create-panel](modules/ui/create-panel.md) |
 | paths-panel | `paths-panel.ts` | [ui/paths-panel](modules/ui/paths-panel.md) |
 | series-panel | `series-panel.ts` | [ui/series-panel](modules/ui/series-panel.md) |
+| tool-library | `tool-library.ts` | [ui/tool-library](modules/ui/tool-library.md) |
 | text-panel | `text-panel.ts` | [ui/text-panel](modules/ui/text-panel.md) |
 | view3d | `view3d.ts` | [ui/view3d](modules/ui/view3d.md) |
 | project | `project.ts` | [ui/project](modules/ui/project.md) |

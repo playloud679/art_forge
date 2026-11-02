@@ -125,6 +125,33 @@ function nearestS(ring: Poly, closed: boolean, q: Pt): { s: number; d: number } 
   }
   return best
 }
+/**
+ * Split an area (outer boundaries counter-clockwise, holes clockwise) into its separate pieces: each outer boundary with the
+ * holes that lie in it (in the smallest outer containing them). Lets V-carving finish one letter before the next.
+ */
+export function components(polys: Poly[]): Poly[][] {
+  const outers = polys.filter(p => area(p) > 0), groups = outers.map(o => [o])
+  for (const h of polys.filter(p => area(p) <= 0)) {
+    let best = -1
+    outers.forEach((o, i) => { if (inPoly(h[0]!, o) && (best < 0 || Math.abs(area(o)) < Math.abs(area(outers[best]!)))) best = i })
+    if (best >= 0) groups[best]!.push(h)
+  }
+  return groups
+}
+
+/** The same closed contour, starting at its point nearest to q (inserted on the nearest edge). */
+function startNear(ring: Poly, q: Pt): Poly {
+  let best = 0, bp: Pt = ring[0]!, bd = Infinity
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy
+    const f = l2 > 0 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0
+    const p = { x: a.x + f * dx, y: a.y + f * dy }, d = Math.hypot(p.x - q.x, p.y - q.y)
+    if (d < bd) { bd = d; best = i; bp = f >= 1 ? b : f <= 0 ? a : p }
+  }
+  const rest = [...ring.slice(best + 1), ...ring.slice(0, best + 1)].filter(v => v !== bp)
+  return [bp, ...rest]
+}
+
 /** An interval along a closed contour of length L, split in two where it crosses the start. */
 const wrapIv = (a: number, b: number, L: number): [number, number][] =>
   b - a >= L ? [] : a < 0 ? [[a + L, L], [0, b]] : b > L ? [[a, L], [0, b - L]] : [[a, b]]
@@ -171,7 +198,7 @@ export const hasNesting = (polys: Poly[]) => polys.some((a, i) => polys.some((b,
  */
 export function effectiveMulti(p: OpParams, polys: Poly[]) {
   if (p.multi && p.multi !== 'auto') return p.multi
-  if (p.kind === 'pocket') return 'evenodd'
+  if (p.kind === 'pocket' || p.kind === 'vcarve') return 'evenodd'
   return hasNesting(polys) ? 'evenodd' : 'separate'
 }
 
@@ -202,6 +229,32 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
         moves.push({ kind: 'plunge', x: c.x, y: c.y, z })
         moves.push({ kind: 'rapid', x: c.x, y: c.y, z: p.safeZ })
       })
+    }
+  } else if (p.kind === 'vcarve') {
+    // V-carve by inward offsets: at distance d from the edge the tip goes down to d / tan(half angle), so the V bit just
+    // touches the edge at the surface; narrow strokes are cut to a point, wide ones down to `depth` and then cleared flat
+    const tanH = Math.tan(((p.vAngle ?? 60) / 2) * Math.PI / 180), maxD = p.depth, step = Math.max(0.02, p.vStep ?? 0.1)
+    const flat = Math.max(step, 1.6 * maxD * tanH)     // at full depth the cone is 2·depth·tan wide: overlap 20 %
+    for (const polys of areas.flatMap(components)) {
+      let last: Move | null = null
+      for (let d = step, rings = offsetPolys(polys, -d); rings.length; ) {
+        const z = -Math.min(d / tanH, maxD), gap = d / tanH >= maxD ? flat : step
+        for (const ring of rings) {
+          if (ring.length < 3) continue
+          // the next contour starts at its point nearest to where the tool is; when that is close (it usually is: one step
+          // inward) the tool feeds straight there instead of going up to safe Z and back
+          let r = orient(ring, area(ring) > 0, p.dir)
+          if (last) r = startNear(r, last)
+          const mv = ringMoves(r, z, p, true), start = mv[1]!
+          if (last && Math.hypot(start.x - last.x, start.y - last.y) <= 2 * gap + 1e-9) {
+            moves.pop()                                    // the previous contour's retract
+            moves.push({ kind: 'feed', x: start.x, y: start.y, z: start.z }, ...mv.slice(2))
+          } else moves.push(...mv)
+          last = moves[moves.length - 2]!
+        }
+        d += gap
+        rings = offsetPolys(polys, -d)
+      }
     }
   } else if (p.kind === 'pocket') {
     // rings: outer boundaries (counter-clockwise) have the wall outside, islands (clockwise) inside

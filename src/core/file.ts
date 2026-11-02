@@ -25,7 +25,7 @@ export interface ProjectFile {
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const pos = (v: unknown, d: number) => (isNum(v) && v > 0 ? v : d)
-const KINDS: OpKind[] = ['profile-out', 'profile-in', 'profile-on', 'pocket', 'drill']
+const KINDS: OpKind[] = ['profile-out', 'profile-in', 'profile-on', 'pocket', 'drill', 'vcarve']
 const MULTI = ['auto', 'separate', 'intersect', 'union', 'evenodd', 'areas']
 
 export function serialize(p: Omit<ProjectFile, 'format' | 'version' | 'savedAt'>): string {
@@ -48,7 +48,12 @@ function cleanParams(o: any): OpParams {
   const t = o?.tool ?? {}
   return {
     kind: KINDS.includes(o?.kind) ? o.kind : 'profile-out',
-    tool: { name: typeof t.name === 'string' ? t.name : '', diameter: pos(t.diameter, 6), spindle: pos(t.spindle, 12000), feed: pos(t.feed, 1000), plunge: pos(t.plunge, 300) },
+    tool: {
+      name: typeof t.name === 'string' ? t.name : '', diameter: pos(t.diameter, 6), spindle: pos(t.spindle, 12000), feed: pos(t.feed, 1000), plunge: pos(t.plunge, 300),
+      // shape, flutes and V angle: from the tool library (0.12.0), absent in older files (= flat end mill)
+      ...(['flat', 'ball', 'vbit', 'drill'].includes(t.shape) ? { shape: t.shape } : {}), ...(Number.isInteger(t.flutes) && t.flutes > 0 ? { flutes: t.flutes } : {}),
+      ...(isNum(t.angle) && t.angle > 0 && t.angle < 180 ? { angle: t.angle } : {}),
+    },
     depth: pos(o?.depth, 3), passDepth: pos(o?.passDepth, 3), safeZ: isNum(o?.safeZ) ? o.safeZ : 5, stepover: pos(o?.stepover, 0.4),
     multi: MULTI.includes(o?.multi) ? o.multi : undefined,
     areas: Array.isArray(o?.areas) ? o.areas.filter((i: unknown) => Number.isInteger(i) && (i as number) >= 0) : undefined,
@@ -56,6 +61,8 @@ function cleanParams(o: any): OpParams {
     ramp: opt(o?.ramp), tabs: Number.isInteger(o?.tabs) && o.tabs > 0 ? o.tabs : undefined, tabWidth: opt(o?.tabWidth), tabHeight: opt(o?.tabHeight),
     // direction and allowance: optional, absent before 0.8.0 (= climb, no allowance)
     dir: o?.dir === 'conv' ? 'conv' : undefined, allowance: opt(o?.allowance),
+    // V-carve (0.11.0): bit angle within (0°, 180°), contour step
+    vAngle: isNum(o?.vAngle) && o.vAngle > 0 && o.vAngle < 180 ? o.vAngle : undefined, vStep: opt(o?.vStep),
   }
 }
 
@@ -91,6 +98,7 @@ export function parseProject(text: string): ProjectFile {
       w: pos(o.page?.w, 200), h: pos(o.page?.h, 150), t: pos(o.page?.t, DEFAULT_T),
       // machine zero: kept only when not the default (bottom-left corner, top of the material)
       ...(['br', 'tl', 'tr', 'c'].includes(o.page?.xy) ? { xy: o.page.xy } : {}), ...(o.page?.z0 === 'bottom' ? { z0: 'bottom' as const } : {}),
+      ...(typeof o.page?.mat === 'string' && /^[a-z]{1,20}$/.test(o.page.mat) ? { mat: o.page.mat } : {}),
     },
     color: typeof o.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(o.color) ? o.color : '',
     shapes, toolpaths,

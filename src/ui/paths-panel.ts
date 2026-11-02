@@ -3,18 +3,26 @@ import type { Doc } from '../core/doc'
 import { parseCon, runPost } from '../core/post'
 import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, originOf, toRuntime } from '../core/toolpaths'
 import { icon } from './icons'
+import { mountToolLibrary } from './tool-library'
+import type { CutData } from '../core/tools'
 import { computeFaces, defaultAreas } from '../core/faces'
 import { RAPID_FEED, simulate, toolAt, type Sim } from '../core/sim'
 import { Carver, makeStock } from '../core/stock'
 import { View3D } from './view3d'
-import type { MultiMode, OpKind, OpParams, Shape, ToolpathDef } from '../core/types'
+import type { MultiMode, OpKind, OpParams, Shape, Tool, ToolpathDef, ToolShape } from '../core/types'
 import type { Editor } from './editor'
 
 // Post-processors are bundled into the page so it also runs from file://
 const POSTS = import.meta.glob('../postp/*.{con,CON}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const postTexts: Record<string, string> = Object.fromEntries(Object.entries(POSTS).map(([k, v]) => [k.split('/').pop()!, v]))
 
-const simPaths = (defs: ToolpathDef[]) => defs.map(d => ({ moves: movesOf(d), diameter: d.params.tool.diameter, feed: d.params.tool.feed, plunge: d.params.tool.plunge }))
+const simPaths = (defs: ToolpathDef[]) => defs.map(d => ({
+  moves: movesOf(d), diameter: d.params.tool.diameter, feed: d.params.tool.feed, plunge: d.params.tool.plunge,
+  // the cutter's shape for the 3D view: a V-carve, or a V bit in any toolpath, cuts a cone; a ball nose a sphere
+  vTan: d.params.kind === 'vcarve' ? Math.tan(((d.params.vAngle ?? 60) / 2) * Math.PI / 180)
+    : d.params.tool.shape === 'vbit' && d.params.tool.angle ? Math.tan((d.params.tool.angle / 2) * Math.PI / 180) : undefined,
+  ball: d.params.tool.shape === 'ball',
+}))
 /** Minutes as m:ss. */
 const fmt = (min: number) => { const s = Math.round(min * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 
@@ -45,7 +53,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   }
 
   // ---- operation icons (ArtCAM-style buttons instead of a drop-down) ----
-  const kinds: OpKind[] = ['profile-out', 'profile-in', 'profile-on', 'pocket', 'drill']
+  const kinds: OpKind[] = ['profile-out', 'profile-in', 'profile-on', 'pocket', 'vcarve', 'drill']
   const grid = $('opgrid')
   for (const k of kinds) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.dataset.k = k; b.title = KIND_LABEL[k]
@@ -68,7 +76,10 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     grid.querySelectorAll<HTMLButtonElement>('.op').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) })
     $('lstep').hidden = k !== 'pocket'
     // drilling has neither ramp nor tabs; a pocket only has the ramp
-    $('tpextra').hidden = k === 'drill'
+    $('tpextra').hidden = k === 'drill' || k === 'vcarve'
+    // V-carve: bit angle and contour step; the depth is the maximum one, there are no passes
+    $('lvc').hidden = k !== 'vcarve'; $('lpass').style.visibility = k === 'vcarve' ? 'hidden' : ''
+    $('ldepth').title = k === 'vcarve' ? 'Profondità massima: dove l’area è più larga la punta si ferma qui e pulisce un fondo piatto' : 'Profondità finale'
     $('ldir').hidden = k === 'profile-on'          // on the line: the drawing's direction, no wall to leave material on
     showTabs()
     $('lmulti').hidden = k === 'drill'; $('multihint').hidden = k === 'drill'
@@ -107,20 +118,45 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   $('tpareas').addEventListener('click', startPick)
   setKind('profile-out')
 
+  // ---- tool library: shape, material, size → the form's tool fields ----
+  /** What the form's tool is beyond its numbers: its shape, flutes and V angle (from the library, or the edited toolpath). */
+  let toolMeta: { shape?: ToolShape; flutes?: number; angle?: number } = {}
+  const lib = mountToolLibrary(doc, (t: Tool, c: CutData) => {
+    toolMeta = { shape: t.shape, flutes: t.flutes, angle: t.angle }
+    $<HTMLInputElement>('tooln').value = t.name
+    for (const [id, v] of [['dia', t.diameter], ['rpm', c.spindle], ['feed', c.feed], ['plunge', c.plunge], ['step', c.stepover * 100]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    // a V bit carves, a drill drills; a flat or ball cutter picked while on V-carve / drilling switches to a profile
+    const k = val('kind') as OpKind
+    if (t.shape === 'vbit') { $<HTMLInputElement>('vang').value = String(t.angle ?? 60); setKind('vcarve') }
+    else if (t.shape === 'drill') setKind('drill')
+    else if (k === 'vcarve' || k === 'drill') setKind('profile-out')
+    if (t.shape !== 'vbit') $<HTMLInputElement>('pass').value = String(c.pass)
+    say(`${t.name}: ${c.spindle} giri, ${c.feed} mm/min (tuffo ${c.plunge}), passata ${t.shape === 'vbit' ? '—' : c.pass + ' mm'}`)
+  }, () => ({ name: val('tooln'), shape: toolMeta.shape }))
+  $('tlopen').addEventListener('click', () => { lib.toggle(); $('tlopen').setAttribute('aria-pressed', String(!$('tlib').hidden)); $('tlopen').classList.toggle('on', !$('tlib').hidden) })
+  doc.onChange(lib.render)    // the material may have changed (it is part of the project)
+
   function params(): OpParams {
     const k = val('kind') as OpKind
     return {
       kind: val('kind') as OpParams['kind'],
-      tool: { name: val('tooln'), diameter: num('dia'), spindle: num('rpm'), feed: num('feed'), plunge: num('plunge') },
+      tool: { name: val('tooln'), diameter: num('dia'), spindle: num('rpm'), feed: num('feed'), plunge: num('plunge'), ...Object.fromEntries(Object.entries(toolMeta).filter(([, v]) => v !== undefined)) },
       depth: num('depth'), passDepth: num('pass'), safeZ: num('safe'), stepover: num('step') / 100, multi: val('multi') as MultiMode, areas: val('multi') === 'areas' && picked ? [...picked] : undefined,
-      ramp: k !== 'drill' && num('ramp') > 0 ? num('ramp') : undefined,
-      dir: k !== 'drill' && k !== 'profile-on' && val('dir') === 'conv' ? 'conv' : undefined,
-      allowance: k !== 'drill' && k !== 'profile-on' && num('allow') > 0 ? num('allow') : undefined,
+      ramp: k !== 'drill' && k !== 'vcarve' && num('ramp') > 0 ? num('ramp') : undefined,
+      ...(k === 'vcarve' ? { vAngle: num('vang'), vStep: num('vstep') } : {}),
+      dir: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && val('dir') === 'conv' ? 'conv' : undefined,
+      allowance: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && num('allow') > 0 ? num('allow') : undefined,
       ...(k.startsWith('profile') && Math.floor(num('tabn')) >= 1 ? { tabs: Math.floor(num('tabn')), tabWidth: num('tabw'), tabHeight: num('tabh') } : {}),
     }
   }
   /** Why these settings cannot make a toolpath, or '' when they can. */
   function invalid(p: OpParams): string {
+    if (p.kind === 'vcarve') {
+      if (p.tool.diameter <= 0 || p.depth <= 0) return 'Diametro e profondità devono essere positivi'
+      if (!(p.vAngle! > 0 && p.vAngle! < 180)) return 'L’angolo della punta a V deve essere tra 1° e 179°'
+      if (!(p.vStep! >= 0.02)) return 'Il passo del V-carve deve essere almeno 0,02 mm'
+      return ''
+    }
     if (p.tool.diameter <= 0 || p.depth <= 0 || p.passDepth <= 0) return 'Diametro, profondità e passata devono essere positivi'
     if (p.tabs && !(p.tabWidth! > 0 && p.tabHeight! > 0)) return 'Larghezza e altezza dei ponticelli devono essere positive'
     if (p.tabs && p.tabHeight! >= p.depth) return 'I ponticelli devono essere più bassi della profondità'
@@ -130,8 +166,9 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   function fill(t: ToolpathDef) {
     const p = t.params
     $<HTMLInputElement>('tname').value = t.name; $<HTMLInputElement>('tooln').value = p.tool.name
+    toolMeta = { shape: p.tool.shape, flutes: p.tool.flutes, angle: p.tool.angle }
     $<HTMLSelectElement>('multi').value = p.multi ?? 'auto'; picked = p.areas ? [...p.areas] : null; setKind(p.kind)
-    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['feed', p.tool.feed], ['plunge', p.tool.plunge], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabn', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2], ['allow', p.allowance ?? 0]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['feed', p.tool.feed], ['plunge', p.tool.plunge], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabn', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2], ['allow', p.allowance ?? 0], ['vang', p.vAngle ?? 60], ['vstep', p.vStep ?? 0.1]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
     showTabs()
     $<HTMLSelectElement>('dir').value = p.dir ?? 'climb'
     if (p.ramp || p.tabs || p.allowance || p.dir === 'conv') $<HTMLDetailsElement>('tpextra').open = true   // show the options this toolpath uses

@@ -27,10 +27,13 @@ export function resetStock(st: Stock) {
 }
 
 /**
- * Sweep a tool of radius r along a → b (straight line, z linear). Each cell whose centre the tool reaches goes down to the
- * lowest Z of the stretch of the move within r of it (never below the bottom of the block). Moves above the surface cut nothing.
+ * Sweep a tool of radius r along a → b (straight line, z linear), never below the bottom of the block; moves above the
+ * surface cut nothing. Flat end mill: each cell whose centre the tool reaches goes down to the lowest Z of the stretch of the
+ * move within r of it. V bit (`vTan` = tangent of the half angle): the cone's surface over the cell, ρ / vTan above the tip,
+ * where ρ is the cell's distance from the move (taken at the nearest point; exact for level moves and plunges). Ball nose
+ * (`ball`): the sphere's surface, tip Z + r − √(r² − ρ²), the same way.
  */
-export function carve(st: Stock, a: Move, b: Move, r: number) {
+export function carve(st: Stock, a: Move, b: Move, r: number, vTan = 0, ball = false) {
   if (Math.min(a.z, b.z) >= 0 || r <= 0) return
   const { cell, nx, ny, z } = st, W = nx + 2
   const dx = b.x - a.x, dy = b.y - a.y, A = dx * dx + dy * dy, r2 = r * r
@@ -40,6 +43,14 @@ export function carve(st: Stock, a: Move, b: Move, r: number) {
     const py = (cy + 0.5) * cell - a.y
     for (let cx = x0; cx <= x1; cx++) {
       const px = (cx + 0.5) * cell - a.x
+      if (vTan > 0 || ball) {
+        const f = A < 1e-12 ? 0 : Math.max(0, Math.min(1, (dx * px + dy * py) / A)), rho = Math.hypot(px - f * dx, py - f * dy)
+        if (rho > r) continue
+        const tip = A < 1e-12 ? Math.min(a.z, b.z) : a.z + (b.z - a.z) * f
+        const zc = Math.max(-st.t, tip + (ball ? r - Math.sqrt(r * r - rho * rho) : rho / vTan)), i = (cy + 1) * W + cx + 1
+        if (zc < z[i]!) z[i] = zc
+        continue
+      }
       // the part s ∈ [lo, hi] of the move (a + s·(b − a)) within r of the cell centre: |s·d − p|² ≤ r²
       const C = px * px + py * py - r2
       let lo = 0, hi = 1
@@ -72,11 +83,11 @@ export class Carver {
     // whole moves done since the last call; move i goes from moves[i-1] to moves[i]
     for (; this.k <= at.k; this.k++, this.i = 1) {
       const p = s.paths[this.k]!, m = p.moves, end = this.k < at.k ? m.length : at.i, r = p.diameter / 2
-      for (; this.i < end; this.i++) carve(this.st, m[this.i - 1]!, m[this.i]!, r)
+      for (; this.i < end; this.i++) carve(this.st, m[this.i - 1]!, m[this.i]!, r, p.vTan, p.ball)
       if (this.k === at.k) break
     }
     // the move under way, up to the tool (carved again, deeper, on later calls)
-    if (at.i > 0) carve(this.st, s.paths[at.k]!.moves[at.i - 1]!, at.pos, s.paths[at.k]!.diameter / 2)
+    if (at.i > 0) { const p = s.paths[at.k]!; carve(this.st, p.moves[at.i - 1]!, at.pos, p.diameter / 2, p.vTan, p.ball) }
     return at
   }
 }

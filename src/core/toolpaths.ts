@@ -4,7 +4,7 @@ import { generate } from './toolpath'
 import type { Move, OpKind, OpParams, Page, Pt, Shape, Tool, Toolpath, ToolpathDef } from './types'
 
 export const KIND_LABEL: Record<OpKind, string> = {
-  'profile-out': 'Profilo esterno', 'profile-in': 'Profilo interno', 'profile-on': 'Profilo sulla linea', pocket: 'Tasca', drill: 'Foratura',
+  'profile-out': 'Profilo esterno', 'profile-in': 'Profilo interno', 'profile-on': 'Profilo sulla linea', pocket: 'Tasca', drill: 'Foratura', vcarve: 'V-carve',
 }
 
 export const toolName = (t: Tool) => t.name.trim() || `Fresa Ø${t.diameter}`

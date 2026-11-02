@@ -44,7 +44,12 @@ const P: Record<string, string> = {
   'op-profile-out': '<rect x="8" y="8" width="8" height="8" fill="currentColor" fill-opacity=".25"/><rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke-dasharray="2.6 2"/><circle cx="3.5" cy="12" r="2.2" fill="currentColor"/>',
   'op-profile-in': '<rect x="3" y="3" width="18" height="18" fill="currentColor" fill-opacity=".25"/><rect x="7.5" y="7.5" width="9" height="9" stroke-dasharray="2.4 2"/><circle cx="7.5" cy="12" r="2.2" fill="currentColor"/>',
   'op-profile-on': '<rect x="5" y="5" width="14" height="14" fill="currentColor" fill-opacity=".25"/><rect x="5" y="5" width="14" height="14" stroke-dasharray="2.6 2" stroke-width="2.2"/><circle cx="5" cy="12" r="2.2" fill="currentColor"/>',
+  'tool-flat': '<path d="M9 2h6v9H9zM8.5 11h7v11h-7z"/><path d="M8.5 15l7-2M8.5 19l7-2" stroke-width="1"/>',
+  'tool-ball': '<path d="M9 2h6v9H9zM8.5 11h7v7a3.5 3.5 0 0 1-7 0z"/><path d="M8.5 15l7-2" stroke-width="1"/>',
+  'tool-vbit': '<path d="M9 2h6v9H9zM8.5 11h7v3L12 22l-3.5-8z"/>',
+  'tool-drill': '<path d="M9.5 2h5v6h-5zM9.5 8h5v10l-2.5 4-2.5-4z"/><path d="M9.5 11l5 2M9.5 15l5 2" stroke-width="1"/>',
   'op-pocket': '<rect x="3" y="3" width="18" height="18" rx="1.5"/><path d="M7 7.5h10M7 10.5h10M7 13.5h10M7 16.5h10" stroke-dasharray="1 0"/>',
+  'op-vcarve': '<path d="M3 6h6l3 11 3-11h6"/><path d="M9.5 6L12 3l2.5 3" stroke-width="1"/>',
   'op-drill': '<circle cx="12" cy="12" r="6"/><path d="M12 5V2M12 22v-3M5 12H2M22 12h-3"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/>',
 
   'f-new': '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
