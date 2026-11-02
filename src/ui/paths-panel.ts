@@ -59,10 +59,10 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   }
   /** Tabs only for profiles; their width and height only once there is at least one tab. */
   function showTabs() {
-    const prof = val('kind').startsWith('profile'), on = prof && num('tabs') >= 1
+    const prof = val('kind').startsWith('profile'), on = prof && num('tabn') >= 1
     $('ltabs').hidden = !prof; $('ltabw').parentElement!.hidden = !on
   }
-  $('tabs').addEventListener('input', showTabs)
+  $('tabn').addEventListener('input', showTabs)
   function setKind(k: OpKind) {
     $<HTMLInputElement>('kind').value = k
     grid.querySelectorAll<HTMLButtonElement>('.op').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) })
@@ -116,7 +116,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
       ramp: k !== 'drill' && num('ramp') > 0 ? num('ramp') : undefined,
       dir: k !== 'drill' && k !== 'profile-on' && val('dir') === 'conv' ? 'conv' : undefined,
       allowance: k !== 'drill' && k !== 'profile-on' && num('allow') > 0 ? num('allow') : undefined,
-      ...(k.startsWith('profile') && Math.floor(num('tabs')) >= 1 ? { tabs: Math.floor(num('tabs')), tabWidth: num('tabw'), tabHeight: num('tabh') } : {}),
+      ...(k.startsWith('profile') && Math.floor(num('tabn')) >= 1 ? { tabs: Math.floor(num('tabn')), tabWidth: num('tabw'), tabHeight: num('tabh') } : {}),
     }
   }
   /** Why these settings cannot make a toolpath, or '' when they can. */
@@ -131,7 +131,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     const p = t.params
     $<HTMLInputElement>('tname').value = t.name; $<HTMLInputElement>('tooln').value = p.tool.name
     $<HTMLSelectElement>('multi').value = p.multi ?? 'auto'; picked = p.areas ? [...p.areas] : null; setKind(p.kind)
-    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['feed', p.tool.feed], ['plunge', p.tool.plunge], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabs', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2], ['allow', p.allowance ?? 0]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['feed', p.tool.feed], ['plunge', p.tool.plunge], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabn', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2], ['allow', p.allowance ?? 0]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
     showTabs()
     $<HTMLSelectElement>('dir').value = p.dir ?? 'climb'
     if (p.ramp || p.tabs || p.allowance || p.dir === 'conv') $<HTMLDetailsElement>('tpextra').open = true   // show the options this toolpath uses

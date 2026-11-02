@@ -1,6 +1,7 @@
-import { expect, test } from 'vitest'
-import { align, bboxOf, booleanOp, crossingsNear, distribute, join, mk, move, polarArray, rectShape, rotate, scale, offsetShape, segIntersect } from '../src/core/ops'
+import { describe, expect, it, test } from 'vitest'
+import { align, bboxOf, centerOf, polarSeries, booleanOp, crossingsNear, distribute, join, mk, move, polarArray, rectShape, rotate, scale, offsetShape, segIntersect } from '../src/core/ops'
 import { Doc } from '../src/core/doc'
+import type { Shape } from '../src/core/types'
 
 const r = (x: number, y: number, w: number, h: number) => rectShape({ x, y }, { x: x + w, y: y + h })
 
@@ -94,4 +95,31 @@ test('clipboard: copy/paste steps away from the originals, cut then paste goes b
   expect(d.shapes.length).toBe(2)
   d.paste()
   expect(d.shapes[2]!.pts[0]).toEqual({ x: 10, y: -10 })
+})
+
+describe('polarSeries', () => {
+  const sq = () => rectShape({ x: -1, y: -1 }, { x: 1, y: 1 })
+  const centres = (ss: Shape[]) => ss.map(s => centerOf(bboxOf([s])!)).map(p => ({ x: +p.x.toFixed(6) + 0, y: +p.y.toFixed(6) + 0 }))
+  it('an object sitting on the centre is pushed out to the radius (straight up), copies around the full turn', () => {
+    const { first, copies } = polarSeries([sq()], { x: 0, y: 0 }, 4, 360, 10)
+    expect(centres(first)).toEqual([{ x: 0, y: 10 }])
+    expect(centres(copies)).toEqual([{ x: -10, y: 0 }, { x: 0, y: -10 }, { x: 10, y: 0 }])
+  })
+  it('radius 0 keeps the current distance; the original keeps its id, copies get new ones', () => {
+    const s = move([sq()], 5, 0)
+    const { first, copies } = polarSeries(s, { x: 0, y: 0 }, 2, 360)
+    expect(first[0]!.id).toBe(s[0]!.id); expect(centres(copies)).toEqual([{ x: -5, y: 0 }]); expect(copies[0]!.id).not.toBe(s[0]!.id)
+  })
+  it('an open arc spreads the items from the first to the last angle', () => {
+    expect(centres(polarSeries(move([sq()], 10, 0), { x: 0, y: 0 }, 3, 180).copies)).toEqual([{ x: 0, y: 10 }, { x: -10, y: 0 }])
+  })
+  it('without rotation the copies stay upright', () => {
+    const tall = [rectShape({ x: 9, y: -1 }, { x: 11, y: 3 })]       // 2 wide, 4 high
+    const [up] = polarSeries(tall, { x: 0, y: 0 }, 4, 360, 0, false).copies
+    const b = bboxOf([up!])!
+    expect(b.x1 - b.x0).toBeCloseTo(2); expect(b.y1 - b.y0).toBeCloseTo(4)
+    const [turned] = polarSeries(tall, { x: 0, y: 0 }, 4, 360).copies
+    const t = bboxOf([turned!])!
+    expect(t.x1 - t.x0).toBeCloseTo(4)
+  })
 })

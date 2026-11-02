@@ -9,7 +9,8 @@ import type { Editor } from './editor'
 interface Hooks {
   /** Called after a project was loaded or the document was reset, so the rest of the UI can refresh. */
   afterLoad(): void
-  importDxf(text: string): void
+  /** A .dxf or .svg drawing dropped on the window. */
+  importDrawing(name: string, text: string): void
 }
 
 // File System Access API (Chrome / Edge): real "Save" that overwrites the same file. Elsewhere we fall back to download / <input>.
@@ -112,8 +113,8 @@ export function mountProject(doc: Doc, ed: Editor, hooks: Hooks) {
     e.preventDefault()
     const lower = f.name.toLowerCase()
     if (FILE_OPEN_EXTS.some(x => lower.endsWith(x))) { if (await guard()) await loadFile(f, null) }
-    else if (lower.endsWith('.dxf')) hooks.importDxf(await f.text())
-    else status('Formato non riconosciuto: usa .afg (progetto) o .dxf (disegno)')
+    else if (lower.endsWith('.dxf') || lower.endsWith('.svg')) hooks.importDrawing(f.name, await f.text())
+    else status('Formato non riconosciuto: usa .afg (progetto), .dxf o .svg (disegno)')
   })
   addEventListener('beforeunload', e => { if (doc.dirty) { e.preventDefault(); e.returnValue = '' } })
 

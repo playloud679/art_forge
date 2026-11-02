@@ -19,6 +19,8 @@ Source-to-doc map (GOLDEN_STD §0). Read the module doc before the source.
 | file | `file.ts` | [core/file](modules/core/file.md) | `file` |
 | doc | `doc.ts` | [core/doc](modules/core/doc.md) | `file`, `ops`, `toolpaths` |
 | dxf | `dxf.ts` | [core/dxf](modules/core/dxf.md) | — |
+| svg | `svg.ts` | [core/svg](modules/core/svg.md) | `svg` |
+| font | `font.ts` | [core/font](modules/core/font.md) | `font` |
 
 ## UI (`src/ui/`, DOM, checked in the browser)
 
@@ -29,6 +31,8 @@ Source-to-doc map (GOLDEN_STD §0). Read the module doc before the source.
 | entry | `entry.ts` | [ui/entry](modules/ui/entry.md) |
 | create-panel | `create-panel.ts` | [ui/create-panel](modules/ui/create-panel.md) |
 | paths-panel | `paths-panel.ts` | [ui/paths-panel](modules/ui/paths-panel.md) |
+| series-panel | `series-panel.ts` | [ui/series-panel](modules/ui/series-panel.md) |
+| text-panel | `text-panel.ts` | [ui/text-panel](modules/ui/text-panel.md) |
 | view3d | `view3d.ts` | [ui/view3d](modules/ui/view3d.md) |
 | project | `project.ts` | [ui/project](modules/ui/project.md) |
 

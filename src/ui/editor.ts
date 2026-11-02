@@ -10,7 +10,7 @@ import type { Move, Pt, Shape } from '../core/types'
 import { toolAt, type Sim } from '../core/sim'
 import { originOf } from '../core/toolpaths'
 
-export type Tool = 'select' | 'node' | 'polyline' | 'rect' | 'rectc' | 'circle' | 'ellipse' | 'polygon' | 'star' | 'arc' | 'fillet' | 'chamfer' | 'offset'
+export type Tool = 'select' | 'node' | 'polyline' | 'rect' | 'rectc' | 'circle' | 'ellipse' | 'polygon' | 'star' | 'arc' | 'fillet' | 'chamfer' | 'offset' | 'move'
 type Drag =
   | { m: 'move'; start: Pt; orig: Shape[]; ob: BBox }
   | { m: 'scale'; anchor: Pt; handle: Pt; orig: Shape[]; hx: number; hy: number }
@@ -78,6 +78,12 @@ export class Editor {
   private tgt: { p: Pt; fields: EntryField[] } | null = null
   private angleGuide: { from: Pt; axis: 'h' | 'v' } | null = null
   private lastShift = false
+  /** A secondary operation (series, move) is under way: the selection shows only its outline — no handles, no quotes — and cannot be scaled or rotated by its handles. */
+  secondaryOp = false
+  /** Move tool: how many copies to leave along the move vector (0 = move the selection itself). */
+  moveCopies = 0
+  /** One-shot point pick (e.g. the centre of a circular array): the next click, snapped, goes to this callback. */
+  private pick: ((p: Pt) => void) | null = null
   private focusNext = false
   polySides = 6
   starPoints = 5
@@ -113,7 +119,8 @@ export class Editor {
     cv.addEventListener('pointerup', e => this.up(e))
     cv.addEventListener('dblclick', e => this.dbl(e))
     cv.addEventListener('pointerleave', () => {
-      if (OP_TOOLS.has(this.tool)) { this.opHover = null; this.opApi?.preview(this.tool as OpTool, null); this.render() } if (!this.drag && !this.place) this.placeApi?.hover(null) })
+      if (OP_TOOLS.has(this.tool)) { this.opHover = null; this.opApi?.preview(this.tool as OpTool, null); this.render() } // only an insertion tool's hover preview goes away; a series preview must stay while the user edits its fields
+      if (!this.drag && !this.place && this.placeTools.has(this.tool) && !this.secondaryOp) this.placeApi?.hover(null) })
     cv.addEventListener('contextmenu', e => e.preventDefault())
     cv.addEventListener('wheel', e => this.wheel(e), { passive: false })
     addEventListener('keydown', e => this.key(e))
@@ -152,7 +159,7 @@ export class Editor {
 
   /** Quotes for whatever is being created, previewed or selected right now. */
   private liveDims(): Dim[] {
-    if (!this.showDims) return []
+    if (!this.showDims || this.secondaryOp) return []
     if (this.drawState()) return []   // while drawing, the on-canvas fields show the live lengths and angle
     if (this.tool === 'polyline' && this.poly.length) {
       // finished segments keep their length; the live one has its fields, plus an angle arc
@@ -226,7 +233,12 @@ export class Editor {
     }
     ctx.restore()
   }
+  /** Ask the user to click a point (object snaps on); Esc cancels. */
+  pickPoint(msg: string, cb: (p: Pt) => void) {
+    this.setTool('select'); this.pick = cb; this.cv.style.cursor = 'crosshair'; this.onStatus(msg)
+  }
   setTool(t: Tool) {
+    this.pick = null
     this.tool = t; this.place = null; this.poly = []; this.drag = null; this.marker = null; this.selNode = null; this.resetEntry()
     this.cv.style.cursor = t === 'select' || t === 'node' ? '' : 'crosshair'      // creation tools use the crosshair pointer
     this.onTool(t); this.render()
@@ -240,6 +252,7 @@ export class Editor {
     const t = this.tool
     if (t === 'polyline') return this.poly[this.poly.length - 1] ?? null
     if (t === 'rect' || t === 'rectc' || t === 'ellipse' || t === 'circle' || t === 'polygon' || t === 'star') return this.armed?.a ?? (this.drag?.m === 'draw' ? this.drag.a : null)
+    if (t === 'move') return this.armed?.a ?? null
     return null
   }
 
@@ -248,7 +261,9 @@ export class Editor {
     const base = this.baseOf(); this.angleGuide = null
     if (!base) return null
     const L = this.entry.locks, t = this.tool, S = (q: Pt) => this.w2s(q)
-    let p = this.snapPoint(raw, new Set(), shift && t === 'polyline' ? base : undefined)
+    const ortho = shift && (t === 'polyline' || t === 'move')
+    // moving: the target snaps to the other objects, not to where the moving ones are now
+    let p = this.snapPoint(raw, t === 'move' ? new Set(this.doc.selection) : new Set(), ortho ? base : undefined)
     const pointSnap = !!this.marker && this.marker.kind !== 'grid'
     const fields: EntryField[] = []
     if (t === 'rectc') {
@@ -269,7 +284,7 @@ export class Editor {
     }
     const circle = t === 'circle'
     // Round the segment's length and angle (neat measures at any angle); an object snap or Shift-ortho keeps the point it chose.
-    const fromMouse = !pointSnap && !(shift && t === 'polyline')
+    const fromMouse = !pointSnap && !ortho
     const r = polarTarget(base, fromMouse ? raw : p, {
       snapAngle: this.snapAngles && !pointSnap, tolDeg: 4, lockLen: circle ? L.r : L.len, lockAng: circle ? undefined : L.ang,
       lenStep: pointSnap ? 0 : this.step, angStep: pointSnap || circle ? 0 : this.angleStep,
@@ -279,7 +294,7 @@ export class Editor {
     const b = S(base), q = S(p), m = { x: (b.x + q.x) / 2, y: (b.y + q.y) / 2 }
     const dx = q.x - b.x, dy = q.y - b.y, l = Math.hypot(dx, dy) || 1
     let nx = -dy / l, ny = dx / l; if (ny > 0) { nx = -nx; ny = -ny }   // normal pointing up the screen
-    fields.push({ key: circle ? 'r' : 'len', label: t === 'polyline' ? 'L' : 'R', unit: 'mm', value: r.len, x: m.x + nx * 22 - 46, y: m.y + ny * 22 - 11 })
+    fields.push({ key: circle ? 'r' : 'len', label: t === 'polyline' || t === 'move' ? 'L' : 'R', unit: 'mm', value: r.len, x: m.x + nx * 22 - 46, y: m.y + ny * 22 - 11 })
     // the angle field sits at the start point on the side away from the segment, so the two fields never overlap
     if (!circle) fields.push({ key: 'ang', label: '∠', unit: '°', value: r.angDeg, x: dx >= 0 ? b.x - 104 : b.x + 16, y: b.y + 12 })
     return { p, fields }
@@ -304,6 +319,7 @@ export class Editor {
   private entryEnter() {
     if (this.place) return this.placeAdvance()
     const t = this.tgt; if (!t) return
+    if (this.tool === 'move' && this.armed) return this.commitMove(this.armed.a, t.p)
     if (this.tool === 'polyline') this.addPolyPoint(t.p)
     else if (this.armed) this.commitDraw(this.armed.a, t.p)
   }
@@ -313,6 +329,7 @@ export class Editor {
    * With the select tool already active and nothing in progress it clears the selection.
    */
   private escape() {
+    if (this.pick) { this.pick = null; this.cv.style.cursor = ''; this.marker = null; this.onStatus(''); this.render(); return }
     if (this.areaPick) { this.areaPick = null; this.onAreaExit(); this.onStatus(''); this.render(); return }
     const wasSelect = this.tool === 'select'
     if (this.place) { this.placeApi?.hover(null); this.onStatus('') }
@@ -571,8 +588,19 @@ export class Editor {
       return
     }
     if (e.button === 1 || e.button === 2 || this.space) { this.drag = { m: 'pan', sx: e.clientX, sy: e.clientY, ox: this.ox, oy: this.oy }; return }
+    if (this.pick && e.button === 0) {
+      const cb = this.pick; this.pick = null; this.cv.style.cursor = ''; this.onStatus('')
+      cb(this.snapPoint(raw)); this.marker = null; this.render(); return
+    }
     const t = this.tool
     if (t === 'select' || t === 'node') return this.downSelect(e, raw)
+    if (t === 'move') {
+      // click 1: base point, click 2 (or Enter in the fields): where it goes — both snap to object points
+      if (!this.doc.selection.length) { this.onStatus('Sposta: seleziona prima i vettori da spostare'); return }
+      if (!this.armed) { this.armed = { a: this.snapPoint(raw) }; this.focusNext = true; this.render(); return }
+      const tg = this.computeTarget(raw, e.shiftKey)
+      return this.commitMove(this.armed.a, tg ? tg.p : this.snapPoint(raw, new Set(this.doc.selection)))
+    }
     if (OP_TOOLS.has(t)) { const hit = this.opHit(raw); if (hit) this.opApi?.apply(t as OpTool, hit); return }
     if (this.place && this.placeTools.has(t) && !e.altKey) { this.cursor = raw; this.placeRecalc(); this.placeAdvance(); return }   // 2nd, 3rd… click: fix the current measure
     this.preview = []; this.previewDims = []   // mouse drawing replaces the panel's preview
@@ -597,6 +625,23 @@ export class Editor {
     this.drag = { m: 'draw', a, b: a }
   }
 
+  /** Move the selection by b − a, or leave `moveCopies` copies at 1×, 2×… that vector (the originals stay); back to the select tool. */
+  private commitMove(a: Pt, b: Pt) {
+    this.resetEntry(); this.moveBy(b.x - a.x, b.y - a.y); this.setTool('select')
+  }
+  /** Move the selection by (dx, dy), or add `moveCopies` copies at 1×…N× that vector; one undo step. */
+  moveBy(dx: number, dy: number) {
+    const n = Math.max(0, Math.floor(this.moveCopies)), doc = this.doc, len = Math.hypot(dx, dy)
+    if (!doc.selection.length) { this.onStatus('Sposta: seleziona prima i vettori da spostare'); return }
+    if (len > 1e-9) {
+      doc.checkpoint()
+      if (!n) doc.replaceSelected(move(doc.selected, dx, dy))
+      else { const src = doc.selected, out: Shape[] = []; for (let k = 1; k <= n; k++) out.push(...move(src, k * dx, k * dy).map(s => ({ ...s, id: newId() }))); doc.add(out) }
+      doc.emit()
+      this.onStatus(n ? `${n} ${n === 1 ? 'copia' : 'copie'} ogni ${+len.toFixed(3)} mm` : `Spostato di ${+len.toFixed(3)} mm (ΔX ${+dx.toFixed(3)}, ΔY ${+dy.toFixed(3)})`)
+    }
+  }
+
   private downSelect(e: PointerEvent, raw: Pt) {
     const doc = this.doc
     const sel = doc.selected, b = bboxOf(sel)
@@ -606,7 +651,7 @@ export class Editor {
         if (i >= 0) { doc.checkpoint(); this.selNode = { sid: s.id, idx: i }; this.drag = { m: 'node', sid: s.id, idx: i }; this.render(); return }
       }
       this.selNode = null
-    } else if (b) {
+    } else if (b && !this.secondaryOp) {
       if (Math.hypot(raw.x - this.rotHandle(b).x, raw.y - this.rotHandle(b).y) <= this.px(HANDLE_PX + 2)) {
         const c = centerOf(b); doc.checkpoint()
         this.drag = { m: 'rotate', c, a0: Math.atan2(raw.y - c.y, raw.x - c.x), orig: sel.map(s => clone(s)) }; return
@@ -640,6 +685,7 @@ export class Editor {
     this.cursor = raw; this.lastShift = e.shiftKey
     const d = this.drag, doc = this.doc
     if (this.areaPick && !d) { this.render(); return }
+    if (this.pick && !d) { this.snapPoint(raw); this.status(); this.render(); return }
     if (!d && OP_TOOLS.has(this.tool)) { this.opHover = this.opHit(raw); this.opApi?.preview(this.tool as OpTool, this.opHover); this.render(); return }
     if (!d && this.place) { this.placeRecalc(); this.render(); return }
     if (!d && (this.tool === 'polyline' || this.tool === 'arc') && !this.poly.length) {
@@ -825,7 +871,7 @@ export class Editor {
     if (!mod && e.shiftKey && e.key.toLowerCase() === 'r') return this.setTool('rectc')   // Shift+R: rectangle from the centre
     if (!mod && e.shiftKey && e.key.toLowerCase() === 'f') return this.setTool('fillet')   // Shift+F: fillet
     if (!mod && e.shiftKey && e.key.toLowerCase() === 'c') return this.setTool('chamfer')  // Shift+C: chamfer
-    const map: Record<string, Tool> = { v: 'select', n: 'node', p: 'polyline', r: 'rect', c: 'circle', e: 'ellipse', g: 'polygon', s: 'star', a: 'arc', o: 'offset' }
+    const map: Record<string, Tool> = { v: 'select', n: 'node', p: 'polyline', r: 'rect', c: 'circle', e: 'ellipse', g: 'polygon', s: 'star', a: 'arc', o: 'offset', m: 'move' }
     const tool = map[e.key.toLowerCase()]
     if (tool && !mod) this.setTool(tool)
     if (e.key.toLowerCase() === 'f' && !mod) this.fit()
@@ -938,6 +984,14 @@ export class Editor {
         ctx.restore()
       }
     }
+    // move tool: the selection (or its copies) dashed where it would go, and the move vector
+    if (this.tool === 'move' && this.armed && this.tgt) {
+      const a = this.armed.a, b = this.tgt.p, n = Math.max(1, Math.floor(this.moveCopies))
+      ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = prev; ctx.lineWidth = 1.6
+      for (let k = 1; k <= n; k++) for (const s of move(this.doc.selected, k * (b.x - a.x), k * (b.y - a.y))) { path(s.pts, s.closed); ctx.stroke() }
+      ctx.setLineDash([]); ctx.lineWidth = 1; ctx.beginPath(); const A = this.w2s(a), B = this.w2s(b); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke()
+      ctx.restore()
+    }
     if (this.preview.length) {
       ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = prev; ctx.lineWidth = 1.6
       for (const s of this.preview) { path(s.pts, s.closed); ctx.stroke() }
@@ -959,7 +1013,7 @@ export class Editor {
     const sq = (p: Pt, fill: string, size = HANDLE_PX) => { const s = this.w2s(p); ctx.fillStyle = fill; ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.fillRect(s.x - size / 2 - 1, s.y - size / 2 - 1, size + 2, size + 2); ctx.strokeRect(s.x - size / 2 - 1, s.y - size / 2 - 1, size + 2, size + 2) }
     if (this.tool === 'node') {
       for (const s of sel) s.pts.forEach((q, i) => sq(q, this.selNode && this.selNode.sid === s.id && this.selNode.idx === i ? sel_ : pageBg))
-    } else if (b && this.tool === 'select') {
+    } else if (b && this.tool === 'select' && !this.secondaryOp) {
       const a = this.w2s({ x: b.x0, y: b.y1 }), c = this.w2s({ x: b.x1, y: b.y0 })
       ctx.save(); ctx.setLineDash([2, 2]); ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.strokeRect(a.x, a.y, c.x - a.x, c.y - a.y); ctx.restore()
       for (const hd of this.handles(b)) sq(hd.pt, pageBg)

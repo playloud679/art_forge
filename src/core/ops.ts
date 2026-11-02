@@ -145,6 +145,32 @@ export function rectArray(shapes: Shape[], nx: number, ny: number, dx: number, d
   }
   return out
 }
+/**
+ * Circular series around c: n items (the original included) over totalDeg (360 = full turn, else first and last at the ends).
+ * With radius > 0 the original is first moved so that its centre lies that far from c (along its current direction from c,
+ * straight up when it sits on c). `rotateItems` false keeps every copy upright (only its position turns).
+ * Returns the (possibly moved) original — same ids — and the new copies.
+ */
+export function polarSeries(shapes: Shape[], c: Pt, n: number, totalDeg: number, radius = 0, rotateItems = true): { first: Shape[]; copies: Shape[] } {
+  const b = bboxOf(shapes)
+  if (!b) return { first: [], copies: [] }
+  let sc = centerOf(b), first = shapes
+  const d = Math.hypot(sc.x - c.x, sc.y - c.y)
+  if (radius > 0 && Math.abs(radius - d) > 1e-9) {
+    const ux = d > 1e-9 ? (sc.x - c.x) / d : 0, uy = d > 1e-9 ? (sc.y - c.y) / d : 1
+    const to = { x: c.x + ux * radius, y: c.y + uy * radius }
+    first = move(shapes, to.x - sc.x, to.y - sc.y); sc = to
+  }
+  const step = (totalDeg / (totalDeg >= 360 ? n : Math.max(1, n - 1))) * Math.PI / 180, copies: Shape[] = []
+  for (let i = 1; i < n; i++) {
+    const a = step * i, co = Math.cos(a), si = Math.sin(a)
+    const moved = rotateItems ? rotate(first, c, a)
+      : move(first, c.x + (sc.x - c.x) * co - (sc.y - c.y) * si - sc.x, c.y + (sc.x - c.x) * si + (sc.y - c.y) * co - sc.y)
+    copies.push(...moved.map(s => ({ ...s, id: newId() })))
+  }
+  return { first, copies }
+}
+
 export function polarArray(shapes: Shape[], c: Pt, n: number, totalDeg: number): Shape[] {
   const out: Shape[] = []
   const step = (totalDeg / (totalDeg >= 360 ? n : Math.max(1, n - 1))) * Math.PI / 180

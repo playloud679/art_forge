@@ -1,11 +1,14 @@
 // Docs: docs/modules/ui/shell.md
 import { Doc } from '../core/doc'
 import { parseDxf } from '../core/dxf'
+import { parseSvg } from '../core/svg'
 import { align, bboxOf, booleanOp, centerOf, clone, distribute, ellipseShape, join, mirror, move, newId, polarArray, rectArray, rectShape, reverse, rotate, scale, toDxf, type AlignMode, type BoolOp } from '../core/ops'
 import type { OriginXY, Shape } from '../core/types'
 import { Editor, type Tool } from './editor'
 import { mountCreatePanel } from './create-panel'
 import { mountPathsPanel } from './paths-panel'
+import { mountTextPanel } from './text-panel'
+import { mountSeriesPanel } from './series-panel'
 import { mountProject } from './project'
 import { icon } from './icons'
 
@@ -22,14 +25,32 @@ const TOOLS: [Tool, string, string, string, string?][] = [
   // editing tools (second grid in the sidebar)
   ['fillet', 'fillet', 'Raccordo (Maiusc+F): clicca uno spigolo', 'Raccordo', 'editgrid'], ['chamfer', 'chamfer', 'Smusso (Maiusc+C): clicca uno spigolo', 'Smusso', 'editgrid'],
   ['offset', 'offset', 'Offset (O): clicca una figura, dentro o fuori', 'Offset', 'editgrid'],
+  ['move', 'move', 'Sposta (M): clicca il punto base, poi il punto di arrivo (snap ai punti); distanza e angolo si possono scrivere, Maiusc = orizzontale/verticale. Con «Copie» > 0 lascia una serie di copie', 'Sposta', 'editgrid'],
 ]
 for (const [t, ic, title, label, gridId = 'drawgrid'] of TOOLS) {
   const b = document.createElement('button'); b.innerHTML = icon(ic); b.title = title; b.setAttribute('aria-label', title); b.dataset.tool = t
   b.addEventListener('click', () => ed.setTool(t)); $('tools').append(b)
-  const g = document.createElement('button'); g.className = 'b'; g.innerHTML = icon(ic, 16) + `<span>${label}</span>`; g.title = title; g.dataset.tool = t
+  const g = document.createElement('button'); g.className = 'b ib'; g.innerHTML = icon(ic, 16) + `<span>${label}</span>`; g.title = title; g.dataset.tool = t
   g.addEventListener('click', () => ed.setTool(t)); $(gridId).append(g)
 }
-ed.onTool = t => document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t))
+// Testo is not a canvas tool: its buttons show the Testo section (with the cursor in the text) or hide it again
+{
+  const sec = $<HTMLDetailsElement>('tsec'), ta = $<HTMLTextAreaElement>('ttext'), btns: HTMLButtonElement[] = []
+  const showText = (on: boolean) => {
+    sec.hidden = !on; btns.forEach(b => b.classList.toggle('on', on))
+    if (!on) return
+    document.querySelector<HTMLButtonElement>('#tabs [data-t=assist]')?.click()
+    sec.open = true; sec.scrollIntoView({ block: 'nearest' }); ta.focus(); ta.select()
+  }
+  const title = 'Testo: scrivi, scegli il font e premi «Inserisci testo»'
+  const b = document.createElement('button'); b.innerHTML = icon('text'); b.title = title; b.setAttribute('aria-label', title)
+  $('tools').insertBefore(b, $('tools').querySelector('[data-tool=fillet]'))   // with the drawing tools
+  const g = document.createElement('button'); g.className = 'b ib'; g.innerHTML = icon('text', 16) + '<span>Testo</span>'; g.title = title; $('drawgrid').append(g)
+  for (const x of [b, g]) { btns.push(x); x.addEventListener('click', () => showText(!!sec.hidden)) }
+  $('tclose').addEventListener('click', () => showText(false))
+}
+let onToolPanels: (t: Tool) => void = () => {}
+ed.onTool = t => { document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); onToolPanels(t) }
 ed.onStatus = s => { $('smsg').textContent = s || 'Pronto' }
 ed.onCoords = ({ x, y, size }) => {
   $('sx').textContent = `X: ${x.toFixed(3)}`; $('sy').textContent = `Y: ${y.toFixed(3)}`
@@ -38,8 +59,8 @@ ed.onCoords = ({ x, y, size }) => {
 ed.onTool('select')
 
 // ---------- sidebar tabs (Progetto / Assistente / Percorsi) ----------
-document.querySelectorAll<HTMLButtonElement>('#tabs button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll<HTMLElement>('#tabs button').forEach(x => x.classList.toggle('on', x === b))
+document.querySelectorAll<HTMLButtonElement>('#tabs button[data-t]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll<HTMLElement>('#tabs button[data-t]').forEach(x => x.classList.toggle('on', x === b))
   document.querySelectorAll<HTMLElement>('.tab').forEach(t => { t.hidden = t.dataset.tab !== b.dataset.t })
 }))
 
@@ -58,8 +79,44 @@ for (const c of PALETTE) {
   $('palette').append(b)
 }
 
-// panel buttons: prepend the SVG named in data-ic
-document.querySelectorAll<HTMLElement>('[data-ic]').forEach(b => b.insertAdjacentHTML('afterbegin', icon(b.dataset.ic!, 16)))
+// panel buttons: the SVG named in data-ic before the label (in a <span>, hidden in compact mode; the tooltip keeps the name)
+document.querySelectorAll<HTMLElement>('[data-ic]').forEach(b => {
+  const label = b.textContent!.trim()
+  b.innerHTML = icon(b.dataset.ic!, 16) + `<span>${b.innerHTML}</span>`; b.title ||= label
+  if (!b.dataset.act) b.classList.add('ib')   // the file buttons (Nuovo, Apri, Salva…) keep their label
+})
+
+// compact mode: the Selezione commands also get a small icon in the left toolbar, one group per sub-heading, each a
+// separator apart; they only click the sidebar button (whose fields — angle, align reference — stay in the sidebar)
+{
+  const tools = $('tools'), sep = () => { const d = document.createElement('div'); d.className = 'sep'; return d }
+  const firstEdit = tools.querySelector('[data-tool=fillet]')
+  tools.insertBefore(sep(), firstEdit)                        // drawing | editing
+  let group = 'Trasforma', open = false
+  for (const el of $('ssec').children) {
+    if (el.classList.contains('settings')) { group = el.textContent!.replace(/\s*\(.*\)$/, ''); open = false; continue }
+    for (const b of el.matches('[data-ic]') ? [el as HTMLElement] : [...el.querySelectorAll<HTMLElement>('[data-ic]')]) {
+      if (!open) { tools.append(sep()); open = true }
+      // the two array icons are in the left toolbar in both modes; the other commands only in compact mode
+      const c = document.createElement('button'); c.className = group === 'Serie' ? 'cmd always' : 'cmd'; c.innerHTML = icon(b.dataset.ic!, group === 'Serie' ? 18 : 16)
+      c.title = `${group}: ${b.title}`; c.setAttribute('aria-label', c.title); c.addEventListener('click', () => b.click()); tools.append(c)
+    }
+  }
+}
+
+// compact mode (icons only), remembered in this browser
+{
+  const btn = $<HTMLButtonElement>('compact')
+  btn.innerHTML = icon('compact', 14)
+  const set = (on: boolean) => {
+    document.body.classList.toggle('compact', on); btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on))
+    try { localStorage.setItem('artforge.compact', on ? '1' : '0') } catch { /* private window: not remembered */ }
+  }
+  let saved = false
+  try { saved = localStorage.getItem('artforge.compact') === '1' } catch { /* not available */ }
+  set(saved)
+  btn.addEventListener('click', () => set(!document.body.classList.contains('compact')))
+}
 
 // ---------- helpers ----------
 const sel = () => doc.selected
@@ -111,8 +168,6 @@ document.querySelectorAll<HTMLButtonElement>('[data-bo]').forEach(b => b.addEven
 $('join').addEventListener('click', () => act(s => join(s), 2))
 $('close').addEventListener('click', () => act(s => s.map(x => ({ ...x, closed: !x.closed && x.pts.length > 2 ? true : false }))))
 $('rev').addEventListener('click', () => act(s => s.map(reverse)))
-$('arect').addEventListener('click', () => act(s => [...s, ...rectArray(s, Math.max(1, num('anx') | 0), Math.max(1, num('any') | 0), num('adx'), num('ady'))]))
-$('apol').addEventListener('click', () => act(s => [...s, ...polarArray(s, { x: doc.page.w / 2, y: doc.page.h / 2 }, Math.max(2, num('apn') | 0), num('apd'))]))
 
 // ---------- page / snap / history ----------
 const setPage = () => {
@@ -139,10 +194,17 @@ $('undo').addEventListener('click', () => doc.undo())
 $('redo').addEventListener('click', () => doc.redo())
 
 // ---------- files ----------
-function importDxfText(text: string) { doc.checkpoint(); doc.add(parseDxf(text).map(s => ({ ...s, id: newId() }))); doc.emit(); ed.fit() }
+/** Add the vectors of a .dxf or .svg drawing (selected), or say why it could not be read. */
+function importDrawing(name: string, text: string) {
+  let shapes: Shape[]
+  try { shapes = /\.svg$/i.test(name) ? parseSvg(text) : parseDxf(text) }
+  catch (e) { ed.onStatus(`Non è stato possibile importare ${name}: ${(e as Error).message}`); return }
+  doc.checkpoint(); doc.add(shapes.map(s => ({ ...s, id: newId() }))); doc.emit(); ed.fit()
+  ed.onStatus(`Importato ${name}: ${shapes.length} ${shapes.length === 1 ? 'vettore' : 'vettori'}`)
+}
 $('file').addEventListener('change', async e => {
   const input = e.target as HTMLInputElement, f = input.files?.[0]; if (!f) return
-  importDxfText(await f.text()); input.value = ''
+  importDrawing(f.name, await f.text()); input.value = ''
 })
 $('demo').addEventListener('click', () => {
   doc.checkpoint()
@@ -154,7 +216,7 @@ $('exp').addEventListener('click', () => {
 })
 
 doc.onChange(syncPanel)
-syncPanel(); const createPanel = mountCreatePanel(doc, ed); mountPathsPanel(doc, ed); ed.fit()
+syncPanel(); const createPanel = mountCreatePanel(doc, ed); mountPathsPanel(doc, ed); mountTextPanel(doc); onToolPanels = mountSeriesPanel(doc, ed).onTool; ed.fit()
 // project files (.afg): open, save, new; after a load the page size inputs and the current colour follow the document
 const project = mountProject(doc, ed, {
   afterLoad: () => {
@@ -162,7 +224,7 @@ const project = mountProject(doc, ed, {
     $<HTMLSelectElement>('pxy').value = doc.page.xy ?? 'bl'; $<HTMLSelectElement>('pz0').value = doc.page.z0 ?? 'top'
     cur.innerHTML = `<i style="background:${doc.color || '#000'}"></i>`
   },
-  importDxf: importDxfText,
+  importDrawing,
 })
 void project
 // a click with a shape tool inserts the panel's shape at that point, on the grid

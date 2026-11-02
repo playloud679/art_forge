@@ -7,6 +7,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-11-02
+
+### Fixed
+- **Serie**: the dashed preview disappeared as soon as the pointer left the drawing area (e.g. to change Raggio or N in the panel). Leaving the canvas told the «Crea oggetto 2D» panel to drop its hover preview whatever tool was on, and with a shape like Poligono chosen there it cleared every preview. Now only an insertion tool's hover preview goes away, and never during Serie or Sposta.
+- **Docs/Test**: `ui/editor` doc updated; `VERSION`, `package.json`, README badge set to 0.10.6. Validation: `npm test` 140/140 passed, `npm run build` ok; headless Chrome with Poligono chosen in «Crea oggetto 2D»: circular series preview of 6 items kept after the pointer moves over the sidebar; no errors.
+
+## [0.10.5] - 2026-11-02
+
+### Changed
+- **Serie / Sposta**: while the Serie panel is open or the move tool is on, the selection shows only its outline — no bounding box, scale handles, rotate handle or quotes — and its handles cannot be dragged by mistake; they come back when the panel closes.
+- **Docs/Test**: `ui/editor`, `ui/series-panel` docs updated; `VERSION`, `package.json`, README badge set to 0.10.5. Validation: `npm test` 140/140 passed, `npm run build` ok; headless Chrome: circular series open → no handles (screenshot), closed → flag off; no errors.
+
+## [0.10.4] - 2026-11-02
+
+### Fixed
+- **Serie circolare**: clicking the centre near the object snapped to the object's own centre and all copies piled up on it. New **Raggio** field: the distance of the object from the centre of the series — filled in with the current distance (or with the object's size when the centre falls on the object itself), and the object is moved to the typed radius.
+
+### Added
+- **Serie circolare**: «Ruota» option — copies turn with the circle (default) or all stay upright.
+- **Core**: `polarSeries` in `core/ops` (radius, upright copies), with tests.
+- **Docs/Test**: `core/ops`, `ui/series-panel` docs updated; `VERSION`, `package.json`, README badge set to 0.10.4. Validation: `npm test` 140/140 passed, `npm run build` ok; headless Chrome: centre clicked on the rectangle's own centre → radius 73.2 instead of 0, radius 45 typed, 5 copies around, series created (6 shapes); no errors.
+
+## [0.10.3] - 2026-11-02
+
+### Changed
+- **Serie**: new circular array icon (six dots on a circle around a centre cross; the old one read as a dashed square); the rectangular and circular array icons are now in the left toolbar in normal mode too, not only in compact mode.
+- **Docs/Test**: `ui/shell` doc updated; `VERSION`, `package.json`, README badge set to 0.10.3. Validation: `npm test` 136/136 passed, `npm run build` ok; headless Chrome: both array icons shown in the normal-mode toolbar (screenshot checked).
+
+## [0.10.2] - 2026-11-02
+
+### Fixed
+- **Serie circolare**: the centre started at the selection's own centre, so a single object only spun in place and the copies piled up on it (and opening the panel before selecting left the centre empty, i.e. at 0,0). Opening «Circolare» now asks for the centre on the drawing right away (snaps on; Esc keeps the page centre); Cx/Cy can still be typed and «Clic…» picks it again.
+- **Docs/Test**: `ui/series-panel` doc updated; `VERSION`, `package.json`, README badge set to 0.10.2. Validation: `npm test` 136/136 passed, `npm run build` ok; headless Chrome (compact mode): rectangle selected, circular series opened from the toolbar, centre clicked below it, 5 copies previewed around that point and created; no errors.
+
+## [0.10.1] - 2026-11-02
+
+### Changed
+- **Sposta**: its parameters are in a contextual panel that appears while the tool is on (also from the compact toolbar): ΔX, ΔY with «Sposta di ΔX, ΔY» to move by typed values, «Copie» for a series; the two-click move on the drawing works as before.
+- **Serie**: the Rettangolare / Circolare icons open a contextual «Serie» panel — type, columns/rows/Δx/Δy or N/degrees/centre (starts at the selection centre, «Clic…» picks it on the drawing) — with a dashed preview that follows every change; «Crea serie» adds the copies. Replaces the always-visible «Matrice» fields and the centre menu in Selezione.
+
+### Notes
+- **Docs/Test**: new `docs/modules/ui/series-panel.md`; `docs/INDEX.md`, `ui/shell`, `ui/editor` docs updated; `VERSION`, `package.json`, README badge set to 0.10.1. Validation: `npm test` 136/136 passed, `npm run build` ok; headless Chrome in compact mode: Sposta panel shown with the tool, move by ΔX 15; circular series panel from the toolbar icon, preview of 5 copies, created; no errors.
+
+## [0.10.0] - 2026-11-02
+
+### Added
+- **Sposta** (Modifica vettori, left toolbar, key M): click a base point, then where it goes; both snap to endpoints, midpoints, centres and intersections. Distance and angle can be typed in the fields on the drawing, Shift keeps it horizontal/vertical. With «Copie (Sposta)» > 0 (Selezione → Trasforma) the originals stay and a series of N copies is left, one every move — a linear repetition.
+- **Matrice polare**: centre to choose — a point clicked on the drawing (with snaps; default), the selection centre or the page centre (before: always the page centre).
+- **UI**: icons for Sposta and the two arrays, so they also appear in the compact toolbar (group «Matrice»).
+
+### Notes
+- **Docs/Test**: `ui/editor`, `ui/shell` docs updated; `VERSION`, `package.json`, README badge set to 0.10.0. Validation: `npm test` 136/136 passed, `npm run build` ok; headless Chrome: move by snapped corner (48.8 mm right), 2 copies in series, circular array of 4 around a clicked centre; no errors. No new unit tests: the geometry (`move`, `polarArray`) was already covered, the new code is editor interaction.
+
+## [0.9.1] - 2026-11-02
+
+### Added
+- **UI**: compact mode — a toggle at the right of the sidebar tabs. Every command becomes a small icon in the left toolbar (two columns, grouped: drawing and Testo, editing, transform, align, distribute, shapes; the tooltip keeps each name); the sidebar keeps only data entry (create and text panels, position and size, angle, align reference, arrays, project, toolpaths). Remembered in the browser.
+
+### Changed
+- **Testo**: the section is hidden until the «Testo» button (Disegna or the left toolbar) is pressed; the same button or «Chiudi» hides it again.
+
+### Fixed
+- **Percorsi**: the Delete key deletes the selected toolpaths again (broken since 0.4.0: the tab-count field had the same id as the sidebar tab bar, now `tabn`).
+- **Docs/Test**: `ui/shell`, `ui/paths-panel` docs updated; `VERSION`, `package.json`, README badge set to 0.9.1. Validation: `npm test` 136/136 passed, `npm run build` ok; headless Chrome: compact mode (21 command icons in 5 groups, all visible in a 713 px high window), Testo show/hide, Delete on a toolpath (1 → 0); no app errors.
+
+## [0.9.0] - 2026-11-02
+
+### Added
+- **Testo** (Assistente): text on one or more lines turned into closed vectors, ready for profiles, pockets and engraving. Fonts from the computer («Sistema», Chrome/Edge, asks permission) or from a `.ttf`/`.ttc` file («Apri…»); capital height in mm, letter spacing, line alignment; inserted centred on the page. Accented letters work. A «Testo» button (Disegna grid and left toolbar) opens the section with the cursor in the text. The project keeps the vectors, not the font.
+- **File**: SVG import (Inkscape, Illustrator…) from «Importa» or by dropping the file on the window: paths with curves and arcs, rectangles (rounded too), circles, ellipses, lines, polylines, polygons, groups and transforms; real size from the SVG's mm/cm/in/px units.
+- **Core**: `core/font` (TrueType reader, text layout), `core/svg` (SVG reader without a DOM).
+- **UI**: `ui/text-panel`; import errors are now reported in the status bar instead of failing silently.
+
+### Notes
+- Not supported: `.otf` fonts with CFF outlines (clear message), kerning; in SVG `<use>`, text, images and CSS classes.
+- **Docs/Test**: new `docs/modules/core/font.md`, `core/svg.md`, `ui/text-panel.md`, `tests/font.test.ts`, `tests/svg.test.ts`; `docs/INDEX.md`, `ui/shell`, `ui/project` docs updated; `VERSION`, `package.json`, README badge set to 0.9.0. Validation: `npm test` 136/136 passed, `npm run build` ok; app driven in headless Chrome: SVG imported (triangle, line, circle, rounded square in place), Arial loaded from file, two centred lines with «è» inserted; no errors. «Sistema» (font permission) not testable headless.
+
 ## [0.8.0] - 2026-11-02
 
 ### Added
