@@ -1,7 +1,7 @@
 // Docs: docs/modules/ui/paths-panel.md
 import type { Doc } from '../core/doc'
 import { parseCon, runPost } from '../core/post'
-import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, toRuntime } from '../core/toolpaths'
+import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, originOf, toRuntime } from '../core/toolpaths'
 import { icon } from './icons'
 import { computeFaces, defaultAreas } from '../core/faces'
 import { RAPID_FEED, simulate, toolAt, type Sim } from '../core/sim'
@@ -69,7 +69,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     $('lstep').hidden = k !== 'pocket'
     // drilling has neither ramp nor tabs; a pocket only has the ramp
     $('tpextra').hidden = k === 'drill'
-    $('tpextrat').textContent = k === 'pocket' ? 'Rampa' : 'Rampa e ponticelli'
+    $('ldir').hidden = k === 'profile-on'          // on the line: the drawing's direction, no wall to leave material on
     showTabs()
     $('lmulti').hidden = k === 'drill'; $('multihint').hidden = k === 'drill'
     const m = $<HTMLSelectElement>('multi').value
@@ -114,6 +114,8 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
       tool: { name: val('tooln'), diameter: num('dia'), spindle: num('rpm'), feed: num('feed'), plunge: num('plunge') },
       depth: num('depth'), passDepth: num('pass'), safeZ: num('safe'), stepover: num('step') / 100, multi: val('multi') as MultiMode, areas: val('multi') === 'areas' && picked ? [...picked] : undefined,
       ramp: k !== 'drill' && num('ramp') > 0 ? num('ramp') : undefined,
+      dir: k !== 'drill' && k !== 'profile-on' && val('dir') === 'conv' ? 'conv' : undefined,
+      allowance: k !== 'drill' && k !== 'profile-on' && num('allow') > 0 ? num('allow') : undefined,
       ...(k.startsWith('profile') && Math.floor(num('tabs')) >= 1 ? { tabs: Math.floor(num('tabs')), tabWidth: num('tabw'), tabHeight: num('tabh') } : {}),
     }
   }
@@ -122,15 +124,17 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     if (p.tool.diameter <= 0 || p.depth <= 0 || p.passDepth <= 0) return 'Diametro, profondità e passata devono essere positivi'
     if (p.tabs && !(p.tabWidth! > 0 && p.tabHeight! > 0)) return 'Larghezza e altezza dei ponticelli devono essere positive'
     if (p.tabs && p.tabHeight! >= p.depth) return 'I ponticelli devono essere più bassi della profondità'
+    if (p.allowance && p.allowance >= p.tool.diameter) return 'Il sovrametallo deve essere minore del diametro dell’utensile'
     return ''
   }
   function fill(t: ToolpathDef) {
     const p = t.params
     $<HTMLInputElement>('tname').value = t.name; $<HTMLInputElement>('tooln').value = p.tool.name
     $<HTMLSelectElement>('multi').value = p.multi ?? 'auto'; picked = p.areas ? [...p.areas] : null; setKind(p.kind)
-    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['feed', p.tool.feed], ['plunge', p.tool.plunge], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabs', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['feed', p.tool.feed], ['plunge', p.tool.plunge], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabs', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2], ['allow', p.allowance ?? 0]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
     showTabs()
-    if (p.ramp || p.tabs) $<HTMLDetailsElement>('tpextra').open = true   // show the extras this toolpath uses
+    $<HTMLSelectElement>('dir').value = p.dir ?? 'climb'
+    if (p.ramp || p.tabs || p.allowance || p.dir === 'conv') $<HTMLDetailsElement>('tpextra').open = true   // show the options this toolpath uses
   }
 
   function render() {
@@ -231,8 +235,8 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     if (!defs.length) return say('Crea almeno un percorso')
     const cfg = parseCon(postTexts[sel.value] ?? '')
     ext = cfg.extension || 'nc'
-    const rt = toRuntime(defs)
-    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs, doc.page.t) })
+    const rt = toRuntime(defs, originOf(doc.page))
+    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs, doc.page) })
     $<HTMLTextAreaElement>('out').value = gcode
     const nt = new Set(rt.map(t => t.tool.number)).size
     say(`G-code: ${defs.length} ${defs.length === 1 ? 'percorso' : 'percorsi'}, ${nt} ${nt === 1 ? 'utensile' : 'utensili'}, ${gcode.split(/\r?\n/).length - 1} righe`)

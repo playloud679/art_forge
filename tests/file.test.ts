@@ -95,3 +95,13 @@ test('material thickness: files without it (before 0.6.0) open with the default'
   expect(p.page).toEqual({ w: 100, h: 50, t: DEFAULT_T })
   expect(parseProject(JSON.stringify({ format: 'art_forge', version: 1, page: { w: 100, h: 50, t: -3 } })).page.t).toBe(DEFAULT_T)
 })
+
+test('machine zero, cutting direction and allowance survive save/open; older files read as defaults', () => {
+  const d = new Doc(); d.page = { w: 100, h: 50, t: 12, xy: 'c', z0: 'bottom' }
+  d.addToolpath(makeToolpath([rectShape({ x: 0, y: 0 }, { x: 10, y: 10 })], { kind: 'pocket', tool: { name: '', diameter: 3, spindle: 1, feed: 1, plunge: 1 }, depth: 3, passDepth: 3, safeZ: 5, stepover: 0.4, dir: 'conv', allowance: 0.3 }))
+  const p = parseProject(d.toFileText())
+  expect(p.page).toEqual({ w: 100, h: 50, t: 12, xy: 'c', z0: 'bottom' })
+  expect(p.toolpaths[0]!.params).toMatchObject({ dir: 'conv', allowance: 0.3 })
+  const q = parseProject(JSON.stringify({ format: 'art_forge', version: 1, page: { w: 1, h: 1, xy: 'zz', z0: 'x' }, toolpaths: [{ source: [{ id: 1, closed: true, pts: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] }], params: { kind: 'pocket', dir: 'sideways', allowance: -1 } }] }))
+  expect(q.page).toEqual({ w: 1, h: 1, t: DEFAULT_T }); expect(q.toolpaths[0]!.params.dir).toBeUndefined(); expect(q.toolpaths[0]!.params.allowance).toBeUndefined()
+})

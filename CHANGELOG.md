@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-02
+
+### Added
+- **Progetto**: machine zero for the G-code — «Zero XY» (a page corner or its centre) and «Zero Z» (material surface or machine bed); shown on the drawing as small X/Y axes. Depths and safe Z in the toolpaths stay measured from the surface.
+- **Toolpaths**: cutting direction «Concorde» (climb, default) or «Discorde» (conventional), for profiles out/in and pockets (spindle clockwise).
+- **Toolpaths**: side allowance («Sovram.»): roughing stays that far from the wall, then one finishing lap at full depth; with tabs, roughing and finishing lift at the same places.
+- **Toolpaths**: peck drilling — after each peck the tool comes back down fast to 0.5 mm above the bottom instead of plunging slowly from safe Z.
+- **UI**: «Rampa e ponticelli» became «Opzioni di taglio» (direction, allowance, ramp, tabs).
+
+### Changed
+- **Toolpaths**: profiles were cut conventional and pockets climb; both now follow the chosen direction (climb by default), so existing profiles are cut in the opposite direction unless set to «Discorde».
+
+### Notes
+- **File format**: new optional `page.xy`, `page.z0`, `params.dir`, `params.allowance`; older projects open with bottom-left / surface zero, climb, no allowance; `FILE_VERSION` stays 1.
+- **Docs/Test**: `core/types`, `core/file`, `core/toolpath`, `ui/paths-panel`, `ui/shell`, `ui/editor` docs and `docs/INDEX.md` updated; new `tests/cutting.test.ts`, machine-zero test in `tests/toolpaths.test.ts`, round-trip test in `tests/file.test.ts`; `VERSION`, `package.json`, README badge set to 0.8.0. Validation: `npm test` 115/115 passed, `npm run build` ok; app driven in headless Chrome (rectangle, zero at centre / bed, profile with allowance, Mach2 mm G-code: X/Y centred, Z +18, width = figure + 2 × (r + allowance), clockwise = climb), no errors.
+
 ## [0.7.0] - 2026-11-01
 
 ### Added

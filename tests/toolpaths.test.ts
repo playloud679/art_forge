@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { Doc } from '../src/core/doc'
 import { parseCon, runPost } from '../src/core/post'
 import { rectShape } from '../src/core/ops'
-import { defaultName, jobOf, makeToolpath, movesOf, toRuntime } from '../src/core/toolpaths'
+import { defaultName, jobOf, makeToolpath, movesOf, originOf, toRuntime } from '../src/core/toolpaths'
 import type { OpParams } from '../src/core/types'
 
 const sq = rectShape({ x: 0, y: 0 }, { x: 50, y: 50 })
@@ -52,7 +52,7 @@ test('job size covers every toolpath', () => {
   const far = rectShape({ x: 100, y: 0 }, { x: 150, y: 20 })
   const j = jobOf([makeToolpath([sq], P('pocket')), makeToolpath([far], { ...P('profile-on'), depth: 10 })])
   expect(j.xSize).toBe(150); expect(j.zMaterial).toBe(10)
-  expect(jobOf([makeToolpath([sq], P('pocket'))], 18).zMaterial).toBe(18)   // the material thickness wins when given
+  expect(jobOf([makeToolpath([sq], P('pocket'))], { w: 200, h: 150, t: 18 }).zMaterial).toBe(18)   // the material thickness wins when given
 })
 
 test('G-code of several toolpaths changes tool only when the tool changes', () => {
@@ -62,4 +62,15 @@ test('G-code of several toolpaths changes tool only when the tool changes', () =
   const tcs = nc.split(/\r?\n/).filter(l => /T\d+M6/.test(l)).map(l => l.replace(/^N\d+/, ''))
   // program start with tool 1, then exactly one change (to tool 2); the second path keeps tool 1
   expect(tcs).toEqual(['T1M6', 'G00T2M6'])
+})
+
+test('machine zero: page corner or centre, top or bottom of the material', () => {
+  const pg = { w: 200, h: 100, t: 18 }
+  expect(originOf(pg)).toEqual({ x: 0, y: 0, z: 0 })
+  expect(originOf({ ...pg, xy: 'tr', z0: 'bottom' })).toEqual({ x: 200, y: 100, z: -18 })
+  expect(originOf({ ...pg, xy: 'c' })).toEqual({ x: 100, y: 50, z: 0 })
+  const def = makeToolpath([sq], P('pocket')), o = originOf({ ...pg, xy: 'c', z0: 'bottom' })
+  const a = movesOf(def), b = toRuntime([def], o)[0]!.moves
+  expect(b[1]).toEqual({ ...a[1]!, x: a[1]!.x - 100, y: a[1]!.y - 50, z: a[1]!.z + 18 })
+  expect(jobOf([def], { ...pg, z0: 'bottom' }).safeZ).toBe(def.params.safeZ + 18)
 })

@@ -2,7 +2,7 @@
 import { Doc } from '../core/doc'
 import { parseDxf } from '../core/dxf'
 import { align, bboxOf, booleanOp, centerOf, clone, distribute, ellipseShape, join, mirror, move, newId, polarArray, rectArray, rectShape, reverse, rotate, scale, toDxf, type AlignMode, type BoolOp } from '../core/ops'
-import type { Shape } from '../core/types'
+import type { OriginXY, Shape } from '../core/types'
 import { Editor, type Tool } from './editor'
 import { mountCreatePanel } from './create-panel'
 import { mountPathsPanel } from './paths-panel'
@@ -115,8 +115,12 @@ $('arect').addEventListener('click', () => act(s => [...s, ...rectArray(s, Math.
 $('apol').addEventListener('click', () => act(s => [...s, ...polarArray(s, { x: doc.page.w / 2, y: doc.page.h / 2 }, Math.max(2, num('apn') | 0), num('apd'))]))
 
 // ---------- page / snap / history ----------
-const setPage = () => { doc.page = { w: Math.max(1, num('pgw')), h: Math.max(1, num('pgh')), t: Math.max(0.1, num('pgt')) }; doc.emit() }
-for (const id of ['pgw', 'pgh', 'pgt']) $(id).addEventListener('change', setPage)
+const setPage = () => {
+  const xy = $<HTMLSelectElement>('pxy').value as OriginXY, z0 = $<HTMLSelectElement>('pz0').value
+  doc.page = { w: Math.max(1, num('pgw')), h: Math.max(1, num('pgh')), t: Math.max(0.1, num('pgt')), ...(xy !== 'bl' ? { xy } : {}), ...(z0 === 'bottom' ? { z0: 'bottom' as const } : {}) }
+  doc.emit()
+}
+for (const id of ['pgw', 'pgh', 'pgt', 'pxy', 'pz0']) $(id).addEventListener('change', setPage)
 $('grid').addEventListener('change', () => { ed.grid = Math.max(0, num('grid')); ed.render() })
 $('sgrid').addEventListener('change', e => { ed.showGrid = (e.target as HTMLInputElement).checked; ed.render() })
 $('sg').addEventListener('change', e => {
@@ -155,6 +159,7 @@ syncPanel(); const createPanel = mountCreatePanel(doc, ed); mountPathsPanel(doc,
 const project = mountProject(doc, ed, {
   afterLoad: () => {
     $<HTMLInputElement>('pgw').value = String(doc.page.w); $<HTMLInputElement>('pgh').value = String(doc.page.h); $<HTMLInputElement>('pgt').value = String(doc.page.t)
+    $<HTMLSelectElement>('pxy').value = doc.page.xy ?? 'bl'; $<HTMLSelectElement>('pz0').value = doc.page.z0 ?? 'top'
     cur.innerHTML = `<i style="background:${doc.color || '#000'}"></i>`
   },
   importDxf: importDxfText,

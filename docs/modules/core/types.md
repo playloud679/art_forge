@@ -4,9 +4,9 @@
 
 Shared data types; no runtime code. `clipper.d.ts` declares the untyped `clipper-lib` module.
 
-- `Pt`, `Poly` (= `Pt[]`), `Page {w,h,t}` — millimetres, Y up; `t` = material thickness, the top of the material is Z 0.
+- `Pt`, `Poly` (= `Pt[]`), `Page {w,h,t,xy?,z0?}` — millimetres, Y up; `t` = material thickness, the top of the material is Z 0. `xy` (`OriginXY`: `bl` default, `br`, `tl`, `tr`, `c`) and `z0` (`top` default, `bottom`) only move the zero of the exported G-code.
 - `Shape {id, pts, closed, color?}` — a vector. `id` is unique in the document (see `ops.newId`).
-- `Tool`, `OpKind` (`profile-out|profile-in|profile-on|pocket|drill`), `MultiMode`, `OpParams` — machining settings. `depth` is positive below the surface; `stepover` is a fraction of the tool diameter. Optional `ramp` (mm along the contour), `tabs` (count), `tabWidth` (material bridge, mm), `tabHeight` (mm above the final depth); absent = plunge, no tabs.
+- `Tool`, `OpKind` (`profile-out|profile-in|profile-on|pocket|drill`), `MultiMode`, `OpParams` — machining settings. `depth` is positive below the surface; `stepover` is a fraction of the tool diameter. Optional `ramp` (mm along the contour), `tabs` (count), `tabWidth` (material bridge, mm), `tabHeight` (mm above the final depth); absent = plunge, no tabs. `dir` (`climb` default / `conv`) and `allowance` (side allowance, mm; absent = none).
 - `Move {kind: rapid|feed|plunge, x,y,z}`, `Toolpath {name, tool, moves}` — runtime output.
 - `ToolpathDef` — a toolpath as stored in the document: params plus a snapshot of its source vectors.
 

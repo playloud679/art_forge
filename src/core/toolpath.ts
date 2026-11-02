@@ -4,6 +4,8 @@ import type { Move, OpParams, Poly, Pt, Shape, Toolpath } from './types'
 import { computeFaces, defaultAreas } from './faces'
 
 const SCALE = 1000
+/** Peck drilling: the tool comes back down fast to this far (mm) above the bottom already drilled. */
+export const PECK_CLEAR = 0.5
 export const toC = (p: Poly) => p.map(q => ({ X: Math.round(q.x * SCALE), Y: Math.round(q.y * SCALE) }))
 export const fromC = (p: { X: number; Y: number }[]): Poly => p.map(q => ({ x: q.X / SCALE, y: q.Y / SCALE }))
 
@@ -91,6 +93,42 @@ export function tabIntervals(L: number, n: number, width: number, diameter: numb
   return Array.from({ length: Math.floor(n) }, (_, k) => { const c = ((k + 0.5) * L) / n; return [c - len / 2, c + len / 2] as [number, number] })
 }
 
+/**
+ * The ring turned for the cutting direction (spindle clockwise): climb milling keeps the wall on the right of the travel,
+ * conventional on the left. `wallOutside`: the material to keep lies outside the ring (pocket boundary, profile inside a figure).
+ */
+export function orient(ring: Poly, wallOutside: boolean, dir: OpParams['dir']): Poly {
+  const wantCCW = (dir !== 'conv') === wallOutside
+  return (area(ring) > 0) === wantCCW ? ring : [...ring].reverse()
+}
+
+/** Point at arc length s along a contour. */
+function pointAtS(ring: Poly, closed: boolean, s: number): Pt {
+  const P = closed ? [...ring, ring[0]!] : ring
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1]!, b = P[i]!, l = Math.hypot(b.x - a.x, b.y - a.y)
+    if (s <= l || i === P.length - 1) { const f = l > 0 ? Math.min(1, s / l) : 0; return { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y) } }
+    s -= l
+  }
+  return P[0]!
+}
+/** Arc length along a contour of the point nearest to q, and its distance. */
+function nearestS(ring: Poly, closed: boolean, q: Pt): { s: number; d: number } {
+  const P = closed ? [...ring, ring[0]!] : ring
+  let best = { s: 0, d: Infinity }, acc = 0
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1]!, b = P[i]!, dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, l = Math.sqrt(l2)
+    const f = l2 > 0 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0
+    const d = Math.hypot(a.x + f * dx - q.x, a.y + f * dy - q.y)
+    if (d < best.d) best = { s: acc + f * l, d }
+    acc += l
+  }
+  return best
+}
+/** An interval along a closed contour of length L, split in two where it crosses the start. */
+const wrapIv = (a: number, b: number, L: number): [number, number][] =>
+  b - a >= L ? [] : a < 0 ? [[a + L, L], [0, b]] : b > L ? [[a, L], [0, b - L]] : [[a, b]]
+
 const perimeter = (ring: Poly, closed: boolean) => {
   let l = 0
   for (let i = 1; i < ring.length; i++) l += Math.hypot(ring[i]!.x - ring[i - 1]!.x, ring[i]!.y - ring[i - 1]!.y)
@@ -157,33 +195,61 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
       const c = s.closed && s.pts.length >= 3
         ? { x: s.pts.reduce((a, q) => a + q.x, 0) / s.pts.length, y: s.pts.reduce((a, q) => a + q.y, 0) / s.pts.length }
         : s.pts[0]!
+      // peck drilling: one plunge per pass depth, out to safe Z to clear the chips, then fast back down to just above the bottom
       moves.push({ kind: 'rapid', x: c.x, y: c.y, z: p.safeZ })
-      for (const z of levels) {
+      levels.forEach((z, li) => {
+        if (li) moves.push({ kind: 'rapid', x: c.x, y: c.y, z: Math.min(p.safeZ, levels[li - 1]! + PECK_CLEAR) })
         moves.push({ kind: 'plunge', x: c.x, y: c.y, z })
         moves.push({ kind: 'rapid', x: c.x, y: c.y, z: p.safeZ })
-      }
+      })
     }
   } else if (p.kind === 'pocket') {
-    for (const polys of areas) levels.forEach((z, li) => {
-      const o: RingOpts = { ...NO_EXTRAS, zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0 }
-      let rings = offsetPolys(polys, -r)
-      while (rings.length) {
-        for (const ring of rings) if (ring.length > 2) moves.push(...ringMoves(ring, z, p, true, o))
-        rings = offsetPolys(rings, -p.stepover * p.tool.diameter)
-      }
-    })
+    // rings: outer boundaries (counter-clockwise) have the wall outside, islands (clockwise) inside
+    const allow = Math.max(0, p.allowance ?? 0)
+    const lap = (ring: Poly, z: number, o: RingOpts) => { if (ring.length > 2) moves.push(...ringMoves(orient(ring, area(ring) > 0, p.dir), z, p, true, o)) }
+    for (const polys of areas) {
+      levels.forEach((z, li) => {
+        const o: RingOpts = { ...NO_EXTRAS, zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0 }
+        let rings = offsetPolys(polys, -r - allow)
+        while (rings.length) {
+          for (const ring of rings) lap(ring, z, o)
+          rings = offsetPolys(rings, -p.stepover * p.tool.diameter)
+        }
+      })
+      if (allow > 0) for (const ring of offsetPolys(polys, -r)) lap(ring, -p.depth, NO_EXTRAS)   // finishing lap on the walls
+    }
   } else {
     const delta = p.kind === 'profile-out' ? r : p.kind === 'profile-in' ? -r : 0
-    // Holes (clockwise contours) offset the opposite way so the tool stays on the same side of the material.
-    const rings: { ring: Poly; closed: boolean }[] = []
-    if (delta === 0) shapes.forEach(s => rings.push({ ring: s.pts, closed: s.closed }))
-    else for (const polys of areas) for (const c of polys) offsetPolys([c], area(c) > 0 ? delta : -delta).forEach(o => rings.push({ ring: o, closed: true }))
+    const allow = delta ? Math.max(0, p.allowance ?? 0) : 0
+    type Ring = { ring: Poly; closed: boolean }
+    // Holes (clockwise contours) offset the opposite way so the tool stays on the same side of the material; a ring that
+    // shrank from its contour has the wall outside. On the line (delta 0) the drawing's own direction is kept.
+    const ringsAt = (d: number): Ring[] => {
+      const out: Ring[] = []
+      if (d === 0) shapes.forEach(s => out.push({ ring: s.pts, closed: s.closed }))
+      else for (const polys of areas) for (const c of polys) {
+        const s = area(c) > 0 ? d : -d
+        offsetPolys([c], s).forEach(o => out.push({ ring: orient(o, s < 0, p.dir), closed: true }))
+      }
+      return out
+    }
+    const finish = ringsAt(delta), rough = allow > 0 ? ringsAt(delta + Math.sign(delta) * allow) : finish
     // tabs: only when they are lower than the full depth; passes above the tab top cut the whole contour
-    const tabH = p.tabHeight ?? 0, useTabs = (p.tabs ?? 0) >= 1 && tabH > 0 && tabH < p.depth
-    const tabsOf = rings.map(({ ring, closed: c }) => useTabs ? tabIntervals(perimeter(ring, c), p.tabs!, p.tabWidth ?? 0, p.tool.diameter) : [])
-    levels.forEach((z, li) => rings.forEach(({ ring, closed: c }, ri) => {
-      if (ring.length > 1) moves.push(...ringMoves(ring, z, p, c, { zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0, tabs: tabsOf[ri]!, tabZ: -p.depth + tabH }))
+    const tabH = p.tabHeight ?? 0, useTabs = (p.tabs ?? 0) >= 1 && tabH > 0 && tabH < p.depth, tabZ = -p.depth + tabH
+    const finTabs = finish.map(({ ring, closed: c }) => useTabs ? tabIntervals(perimeter(ring, c), p.tabs!, p.tabWidth ?? 0, p.tool.diameter) : [])
+    // roughing rings lift where the finishing lap does (nearest point), so the finishing lap never cuts through a tab
+    const len = (p.tabWidth ?? 0) + p.tool.diameter
+    const centres = finish.flatMap((f, i) => finTabs[i]!.map(([a, b]) => pointAtS(f.ring, f.closed, (a + b) / 2)))
+    const roughTabs = rough === finish ? finTabs : rough.map(({ ring, closed: c }) => {
+      const L = perimeter(ring, c)
+      return centres.map(q => nearestS(ring, c, q)).filter(n => n.d <= allow + 0.01).flatMap(n => wrapIv(n.s - len / 2, n.s + len / 2, L))
+    })
+    levels.forEach((z, li) => rough.forEach(({ ring, closed: c }, ri) => {
+      if (ring.length > 1) moves.push(...ringMoves(ring, z, p, c, { zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0, tabs: roughTabs[ri]!, tabZ }))
     }))
+    if (allow > 0) finish.forEach(({ ring, closed: c }, ri) => {
+      if (ring.length > 1) moves.push(...ringMoves(ring, -p.depth, p, c, { ...NO_EXTRAS, tabs: finTabs[ri]!, tabZ }))
+    })
   }
   if (moves.length) {
     const last = moves[moves.length - 1]!

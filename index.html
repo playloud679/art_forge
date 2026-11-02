@@ -73,7 +73,7 @@ summary{cursor:pointer;font-weight:bold;font-size:12px;padding:3px 0}
 .row{display:grid;gap:5px;margin:5px 0;align-items:center}
 .c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
 label{display:flex;align-items:center;gap:6px;color:var(--txt)}
-label input:not([type=checkbox]):not([type=radio]){flex:1;min-width:0}
+label input:not([type=checkbox]):not([type=radio]),label select{flex:1;min-width:0}
 input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--hl);width:auto;box-shadow:none;background:none;padding:0;margin:0}
 input,select,textarea{font:inherit;color:var(--txt);background:var(--field);border:0;box-shadow:var(--sunken);padding:3px 4px;border-radius:0}
 select{padding:2px 2px}
@@ -164,6 +164,7 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
  <div class="brand"><b>ArtForge</b><span>Vettori 2D e percorsi di fresatura</span></div>
  <details open><summary>Informazioni progetto e snap</summary>
   <div class="row c3"><label title="Larghezza (mm)">L<input id="pgw" type="number" value="200"></label><label title="Altezza (mm)">A<input id="pgh" type="number" value="150"></label><label title="Spessore del materiale (mm): la superficie è Z 0, il fondo è −spessore">Sp.<input id="pgt" type="number" value="18" min="0.1" step="0.5"></label></div>
+  <div class="row c2"><label title="Dove sta lo zero X/Y della macchina nel G-code">Zero XY<select id="pxy"><option value="bl">Basso sx</option><option value="br">Basso dx</option><option value="tl">Alto sx</option><option value="tr">Alto dx</option><option value="c">Centro</option></select></label><label title="Z 0 della macchina nel G-code: sulla superficie del materiale o sul piano (fondo del materiale). Profondità e Z sicura nei percorsi restano misurate dalla superficie.">Zero Z<select id="pz0"><option value="top">Superficie</option><option value="bottom">Piano</option></select></label></div>
   <label><input id="sgrid" type="checkbox">Mostra griglia</label>
   <label>Passo griglia (mm)<input id="grid" type="number" value="1" min="0" step="0.5"></label>
   <label>Passo di snap (mm)<input id="snapstep" type="number" value="0.1" min="0" step="0.05"></label>
@@ -205,9 +206,10 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
   <div class="row c2"><label title="Diametro utensile (mm)">Ø<input id="dia" type="number" value="6" step="0.1"></label><label title="Giri al minuto">Giri<input id="rpm" type="number" value="12000"></label></div>
   <div class="row c2"><label title="Avanzamento (mm/min)">Avanz.<input id="feed" type="number" value="1000"></label><label title="Velocità di tuffo (mm/min)">Tuffo<input id="plunge" type="number" value="300"></label></div>
   <div class="settings">Profondità (mm)</div>
-  <div class="row c3"><label title="Profondità finale">Tot.<input id="depth" type="number" value="6" step="0.5"></label><label title="Profondità di ogni passata">Pass.<input id="pass" type="number" value="3" step="0.5"></label><label title="Z sicura per gli spostamenti">Z sic.<input id="safe" type="number" value="5"></label></div>
+  <div class="row c3"><label title="Profondità finale">Tot.<input id="depth" type="number" value="6" step="0.5"></label><label title="Profondità di ogni passata (foratura: di ogni scarico)">Pass.<input id="pass" type="number" value="3" step="0.5"></label><label title="Z sicura per gli spostamenti">Z sic.<input id="safe" type="number" value="5"></label></div>
   <label id="lstep">Stepover %<input id="step" type="number" value="40"></label>
-  <details id="tpextra"><summary id="tpextrat">Rampa e ponticelli</summary>
+  <details id="tpextra"><summary>Opzioni di taglio</summary>
+   <div class="row c2" id="ldir"><label title="Con mandrino orario. Concorde: finitura migliore, è la scelta abituale sui router. Discorde: più sicura su macchine con giochi.">Direz.<select id="dir"><option value="climb">Concorde</option><option value="conv">Discorde</option></select></label><label title="Sovrametallo laterale (mm): la sgrossatura resta a questa distanza dalla parete, poi un giro di finitura alla profondità finale la porta a misura (0 = nessuno)">Sovram.<input id="allow" type="number" value="0" min="0" step="0.1"></label></div>
    <label id="lramp" title="Lunghezza lungo il contorno su cui l’utensile scende in diagonale a ogni passata (0 = tuffo verticale)">Rampa (mm)<input id="ramp" type="number" value="0" min="0" step="1"></label>
    <label id="ltabs" title="Ponti di materiale che tengono il pezzo attaccato alla lastra (0 = nessuno)">Ponticelli<input id="tabs" type="number" value="0" min="0" step="1"></label>
    <div class="row c2"><label id="ltabw" title="Larghezza del ponte di materiale (mm)">Largh.<input id="tabw" type="number" value="6" min="0" step="0.5"></label><label id="ltabh" title="Altezza del ponte sopra il fondo del taglio (mm)">Alt.<input id="tabh" type="number" value="2" min="0" step="0.5"></label></div>

@@ -8,6 +8,7 @@ import { DataEntry, type EntryField } from './entry'
 import { arcDims, bboxDims, circleDims, ellipseDims, polygonDims, polylineDims, rectDims, starDims, type Dim } from '../core/dims'
 import type { Move, Pt, Shape } from '../core/types'
 import { toolAt, type Sim } from '../core/sim'
+import { originOf } from '../core/toolpaths'
 
 export type Tool = 'select' | 'node' | 'polyline' | 'rect' | 'rectc' | 'circle' | 'ellipse' | 'polygon' | 'star' | 'arc' | 'fillet' | 'chamfer' | 'offset'
 type Drag =
@@ -883,6 +884,14 @@ export class Editor {
         ctx.save(); ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, Math.PI * 2); ctx.fillStyle = i === a.active ? '#facc14' : '#fff'; ctx.fill()
         ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#000'; ctx.font = 'bold 11px Arial, Helvetica, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, s.y + 0.5); ctx.restore()
       })
+    }
+    // machine zero of the G-code (Progetto → Zero XY): small X/Y axes
+    {
+      const o = this.w2s(originOf(this.doc.page))
+      ctx.save(); ctx.strokeStyle = this.css('--hl'); ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.5; ctx.beginPath()
+      ctx.moveTo(o.x, o.y); ctx.lineTo(o.x + 16, o.y); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x, o.y - 16); ctx.stroke()
+      ctx.beginPath(); ctx.arc(o.x, o.y, 3, 0, Math.PI * 2); ctx.fill()
+      ctx.font = '10px Arial, Helvetica, sans-serif'; ctx.fillText('X', o.x + 18, o.y + 4); ctx.fillText('Y', o.x - 3, o.y - 19); ctx.restore()
     }
     const selSet = new Set(this.doc.selection)
     for (const s of this.doc.shapes) {

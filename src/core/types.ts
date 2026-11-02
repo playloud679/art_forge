@@ -1,7 +1,12 @@
 // Docs: docs/modules/core/types.md
 export interface Pt { x: number; y: number }
-/** Work area in mm: width, height and material thickness (t, along Z; the top of the material is Z 0). */
-export interface Page { w: number; h: number; t: number }
+/** Where the machine zero is in X/Y: a corner of the page (b/t = bottom/top, l/r = left/right) or its centre. */
+export type OriginXY = 'bl' | 'br' | 'tl' | 'tr' | 'c'
+/**
+ * Work area in mm: width, height and material thickness (t, along Z). Inside ArtForge the top of the material is Z 0 and
+ * the page's bottom-left corner is X/Y 0; `xy` and `z0` only move the zero of the exported G-code (absent = 'bl', 'top').
+ */
+export interface Page { w: number; h: number; t: number; xy?: OriginXY; z0?: 'top' | 'bottom' }
 export type Poly = Pt[]
 
 export interface Shape { id: number; pts: Poly; closed: boolean; color?: string }
@@ -34,6 +39,10 @@ export interface OpParams {
   tabWidth?: number
   /** Height in mm of the tabs above the final depth; only passes deeper than the tab top lift over them. */
   tabHeight?: number
+  /** Cutting direction for a spindle turning clockwise: climb (default) keeps the wall on the right of the travel, conventional on the left. Profiles on the line follow the drawing. */
+  dir?: 'climb' | 'conv'
+  /** Side allowance in mm (profiles out/in and pockets): roughing stays this far from the wall, then one finishing lap at full depth cuts it. */
+  allowance?: number
 }
 
 /** A toolpath as stored in the document: its settings and a snapshot of the vectors it was made from. */

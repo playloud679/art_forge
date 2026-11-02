@@ -1,7 +1,7 @@
 // Docs: docs/modules/core/toolpath.md
 import { bboxOf, newId } from './ops'
 import { generate } from './toolpath'
-import type { Move, OpKind, OpParams, Shape, Tool, Toolpath, ToolpathDef } from './types'
+import type { Move, OpKind, OpParams, Page, Pt, Shape, Tool, Toolpath, ToolpathDef } from './types'
 
 export const KIND_LABEL: Record<OpKind, string> = {
   'profile-out': 'Profilo esterno', 'profile-in': 'Profilo interno', 'profile-on': 'Profilo sulla linea', pocket: 'Tasca', drill: 'Foratura',
@@ -25,18 +25,29 @@ export function movesOf(d: ToolpathDef): Move[] {
 
 const sig = (t: Tool) => `${t.name}|${t.diameter}|${t.spindle}|${t.feed}|${t.plunge}`
 
-/** Runtime toolpaths for the post-processor; identical tools share one tool number, in order of first use. */
-export function toRuntime(defs: ToolpathDef[]): Toolpath[] {
+/** Where the machine zero chosen in the project lies, in ArtForge coordinates (page corner or centre; Z 0 at the top or the bottom of the material). */
+export function originOf(page: Page): Pt & { z: number } {
+  const xy = page.xy ?? 'bl'
+  return {
+    x: xy === 'c' ? page.w / 2 : xy.endsWith('r') ? page.w : 0,
+    y: xy === 'c' ? page.h / 2 : xy.startsWith('t') ? page.h : 0,
+    z: page.z0 === 'bottom' ? -page.t : 0,
+  }
+}
+
+/** Runtime toolpaths for the post-processor, in machine coordinates (moves taken relative to `origin`); identical tools share one tool number, in order of first use. */
+export function toRuntime(defs: ToolpathDef[], origin = { x: 0, y: 0, z: 0 }): Toolpath[] {
+  const o = origin, shift = o.x || o.y || o.z
   const nums = new Map<string, number>()
   return defs.map(d => {
     const k = sig(d.params.tool)
     if (!nums.has(k)) nums.set(k, nums.size + 1)
-    return { name: d.name, tool: { ...d.params.tool, name: toolName(d.params.tool), number: nums.get(k)! }, moves: movesOf(d) }
+    return { name: d.name, tool: { ...d.params.tool, name: toolName(d.params.tool), number: nums.get(k)! }, moves: shift ? movesOf(d).map(m => ({ ...m, x: m.x - o.x, y: m.y - o.y, z: m.z - o.z })) : movesOf(d) }
   })
 }
 
-/** Size of the work area covered by the given toolpaths; material height = the thickness when given, else the deepest cut. */
-export function jobOf(defs: ToolpathDef[], thickness = 0) {
-  const b = bboxOf(defs.flatMap(d => d.source))
-  return { xSize: b ? b.x1 - b.x0 : 0, ySize: b ? b.y1 - b.y0 : 0, zMaterial: thickness > 0 ? thickness : Math.max(0, ...defs.map(d => d.params.depth)), safeZ: defs[0]?.params.safeZ ?? 5 }
+/** Size of the work area covered by the given toolpaths; material height = the page thickness when given, else the deepest cut; safe Z in machine coordinates. */
+export function jobOf(defs: ToolpathDef[], page?: Page) {
+  const b = bboxOf(defs.flatMap(d => d.source)), z = page ? originOf(page).z : 0
+  return { xSize: b ? b.x1 - b.x0 : 0, ySize: b ? b.y1 - b.y0 : 0, zMaterial: page ? page.t : Math.max(0, ...defs.map(d => d.params.depth)), safeZ: (defs[0]?.params.safeZ ?? 5) - z }
 }

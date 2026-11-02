@@ -54,6 +54,8 @@ function cleanParams(o: any): OpParams {
     areas: Array.isArray(o?.areas) ? o.areas.filter((i: unknown) => Number.isInteger(i) && (i as number) >= 0) : undefined,
     // ramp and tabs: optional, absent in files written before 0.4.0 (= plunge, no tabs)
     ramp: opt(o?.ramp), tabs: Number.isInteger(o?.tabs) && o.tabs > 0 ? o.tabs : undefined, tabWidth: opt(o?.tabWidth), tabHeight: opt(o?.tabHeight),
+    // direction and allowance: optional, absent before 0.8.0 (= climb, no allowance)
+    dir: o?.dir === 'conv' ? 'conv' : undefined, allowance: opt(o?.allowance),
   }
 }
 
@@ -85,7 +87,11 @@ export function parseProject(text: string): ProjectFile {
 
   return {
     format: FILE_FORMAT, version: o.version, savedAt: typeof o.savedAt === 'string' ? o.savedAt : '',
-    page: { w: pos(o.page?.w, 200), h: pos(o.page?.h, 150), t: pos(o.page?.t, DEFAULT_T) },
+    page: {
+      w: pos(o.page?.w, 200), h: pos(o.page?.h, 150), t: pos(o.page?.t, DEFAULT_T),
+      // machine zero: kept only when not the default (bottom-left corner, top of the material)
+      ...(['br', 'tl', 'tr', 'c'].includes(o.page?.xy) ? { xy: o.page.xy } : {}), ...(o.page?.z0 === 'bottom' ? { z0: 'bottom' as const } : {}),
+    },
     color: typeof o.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(o.color) ? o.color : '',
     shapes, toolpaths,
   }
