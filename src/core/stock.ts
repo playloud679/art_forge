@@ -9,9 +9,12 @@ import type { Move } from './types'
  */
 export interface Stock { w: number; h: number; t: number; cell: number; nx: number; ny: number; z: Float32Array }
 
-/** A block with cells no smaller than `minCell` mm and at most about `maxCells` cells. */
-export function makeStock(w: number, h: number, t: number, maxCells = 200_000, minCell = 0.1): Stock {
-  const cell = Math.max(minCell, Math.sqrt((w * h) / maxCells))
+/**
+ * A block with cells no smaller than `minCell` mm, at most about `maxCells` cells and at most `maxSide` vertices a side
+ * (the 3D view keeps the heights in a texture; WebGL2 guarantees 2048, every desktop GPU 4096).
+ */
+export function makeStock(w: number, h: number, t: number, maxCells = 1_000_000, minCell = 0.05, maxSide = 4096): Stock {
+  const cell = Math.max(minCell, Math.sqrt((w * h) / maxCells), w / (maxSide - 2), h / (maxSide - 2))
   const nx = Math.max(1, Math.ceil(w / cell)), ny = Math.max(1, Math.ceil(h / cell))
   const st: Stock = { w, h, t, cell, nx, ny, z: new Float32Array((nx + 2) * (ny + 2)) }
   resetStock(st)

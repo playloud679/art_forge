@@ -5,8 +5,8 @@ import type { Move } from './types'
 /** Rapid traverse rate assumed for the time estimate, mm/min (a typical hobby router; real machines differ). */
 export const RAPID_FEED = 5000
 
-/** `vTan`: tangent of a V bit's half angle; `ball`: ball nose; neither = flat end mill. */
-export interface SimPath { moves: Move[]; diameter: number; feed: number; plunge: number; vTan?: number; ball?: boolean }
+/** `vTan`: tangent of a V bit's half angle; `ball`: ball nose; neither = flat end mill. `drill` and `flutes` only shape the 3D tool. */
+export interface SimPath { moves: Move[]; diameter: number; feed: number; plunge: number; vTan?: number; ball?: boolean; drill?: boolean; flutes?: number }
 /** ends[k][i]: minutes from the start of the job at which the tool reaches move i of path k. */
 export interface Sim { paths: SimPath[]; ends: number[][]; total: number }
 export interface ToolPos { k: number; i: number; pos: Move }

@@ -20,7 +20,7 @@ type Drag =
   | { m: 'node'; sid: number; idx: number }
   | { m: 'pan'; sx: number; sy: number; ox: number; oy: number }
 
-interface Marker { p: Pt; kind: 'endpoint' | 'midpoint' | 'center' | 'intersection' | 'grid' }
+interface Marker { p: Pt; kind: 'endpoint' | 'midpoint' | 'center' | 'intersection' | 'nearest' | 'grid' }
 interface Guide { axis: 'x' | 'y'; v: number }
 
 /** One measure asked for after the insertion click: which panel field it fills and how the mouse defines it. */
@@ -47,7 +47,7 @@ export interface PlaceApi {
 }
 
 const HANDLE_PX = 6, SNAP_PX = 10, GUIDE_PX = 6, RULER_PX = 20
-const MARKER_LABEL = { endpoint: 'Estremo', midpoint: 'Punto medio', center: 'Centro', intersection: 'Intersezione', grid: '' } as const
+const MARKER_LABEL = { endpoint: 'Estremo', midpoint: 'Punto medio', center: 'Centro', intersection: 'Intersezione', nearest: 'Su linea', grid: '' } as const
 
 export class Editor {
   tool: Tool = 'select'
@@ -344,13 +344,13 @@ export class Editor {
     if (this.place) {
       // one field next to the cursor for the measure being asked for; typing replaces the mouse value
       const st = this.place.plan[this.place.i]!, c = this.w2s(this.cursor)
-      this.entry.show([{ key: 'v' + this.place.i, label: st.label, unit: st.unit, value: this.place.val, x: c.x + 20, y: c.y + 20 }])
+      this.entry.show([{ key: 'v' + this.place.i, label: st.label, unit: st.unit, value: this.place.val, x: c.x + 20, y: c.y + 20 }], [c])
       if (this.focusNext) { this.focusNext = false; setTimeout(() => { if (this.entry.active) this.entry.focusFirst() }, 0) }
       return
     }
     const live = this.tgt && (this.armed || this.poly.length || this.drag?.m === 'draw')
     if (!live) { this.entry.hide(); return }
-    this.entry.show(this.tgt!.fields)
+    this.entry.show(this.tgt!.fields, [this.w2s(this.cursor), this.w2s(this.tgt!.p)])
     if (this.focusNext) {
       this.focusNext = false
       // deferred: the browser moves focus to the page body as the default action of the click, after our handler has run
@@ -514,6 +514,11 @@ export class Editor {
       for (const q of crossingsNear(segs, p, tol)) if (!from || Math.hypot(q.x - from.x, q.y - from.y) > 1e-6) test(q, 'intersection')
       const { w, h } = this.doc.page
       for (const q of [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }, { x: w / 2, y: h / 2 }]) test(q, 'center')
+      // last resort: the nearest point on any segment (unselected shapes included), only when no vertex/crossing is in reach
+      if (!best) for (const [a, b] of segs) {
+        const { d, t } = distToSegment(p, a, b)
+        if (d < bd) { bd = d; best = { p: { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }, kind: 'nearest' } }
+      }
       if (best) { this.marker = best; return (best as Marker).p }
     }
     if (this.snapGrid && this.grid > 0) {
@@ -830,8 +835,12 @@ export class Editor {
 
   private key(e: KeyboardEvent) {
     const t = e.target as HTMLElement
-    const inEntry = this.entry.owns(t)
-    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !inEntry) return
+    const inEntry = this.entry.owns(t), field = !!t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)
+    // while drawing, a number typed anywhere but a panel field goes into the on-canvas field, even if it lost the focus
+    if (!inEntry && !field && this.entry.active && !e.metaKey && !e.ctrlKey && !e.altKey && /^[0-9.,\-]$/.test(e.key)) {
+      e.preventDefault(); this.entry.typeInto(e.key); return
+    }
+    if (field && !inEntry) return
     if (inEntry && !(e.metaKey || e.ctrlKey)) {
       // numbers and editing keys stay in the field; letters remain shortcuts (C closes, R / P / ... switch tool)
       if (/^[0-9.,\-+]$/.test(e.key) || ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Tab', 'Enter', 'Escape'].includes(e.key)) return
@@ -1062,6 +1071,7 @@ export class Editor {
       if (this.marker.kind === 'endpoint') ctx.rect(s.x - 5, s.y - 5, 10, 10)
       else if (this.marker.kind === 'midpoint') { ctx.moveTo(s.x, s.y - 6); ctx.lineTo(s.x + 6, s.y + 5); ctx.lineTo(s.x - 6, s.y + 5); ctx.closePath() }
       else if (this.marker.kind === 'center') ctx.arc(s.x, s.y, 5, 0, Math.PI * 2)
+      else if (this.marker.kind === 'nearest') { ctx.moveTo(s.x - 5, s.y - 5); ctx.lineTo(s.x + 5, s.y - 5); ctx.lineTo(s.x - 5, s.y + 5); ctx.lineTo(s.x + 5, s.y + 5); ctx.closePath() }
       else if (this.marker.kind === 'intersection') { ctx.moveTo(s.x - 5, s.y - 5); ctx.lineTo(s.x + 5, s.y + 5); ctx.moveTo(s.x + 5, s.y - 5); ctx.lineTo(s.x - 5, s.y + 5) }
       else { ctx.moveTo(s.x - 4, s.y); ctx.lineTo(s.x + 4, s.y); ctx.moveTo(s.x, s.y - 4); ctx.lineTo(s.x, s.y + 4) }
       ctx.stroke()

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { Doc } from '../src/core/doc'
-import { parseCon, runPost } from '../src/core/post'
+import { parseCon, runPost, toolChanges } from '../src/core/post'
 import { rectShape } from '../src/core/ops'
 import { defaultName, jobOf, makeToolpath, movesOf, originOf, toRuntime } from '../src/core/toolpaths'
 import type { OpParams } from '../src/core/types'
@@ -73,4 +73,26 @@ test('machine zero: page corner or centre, top or bottom of the material', () =>
   const a = movesOf(def), b = toRuntime([def], o)[0]!.moves
   expect(b[1]).toEqual({ ...a[1]!, x: a[1]!.x - 100, y: a[1]!.y - 50, z: a[1]!.z + 18 })
   expect(jobOf([def], { ...pg, z0: 'bottom' }).safeZ).toBe(def.params.safeZ + 18)
+})
+
+test('manual tool change: pause (M5, M0, M3 at the new speed) between toolpaths with different tools', () => {
+  const tool = (d: number, s: number): OpParams['tool'] => ({ name: `Piana Ø${d} 2T`, diameter: d, spindle: s, feed: 1000, plunge: 300 })
+  const defs = [makeToolpath([sq], { ...P('pocket'), tool: tool(6, 18000) }), makeToolpath([sq], { ...P('profile-in'), tool: tool(6, 18000) }), makeToolpath([sq], { ...P('profile-out'), tool: tool(3, 24000) })]
+  const rt = toRuntime(defs), job = { fileName: 'j', ...jobOf(defs) }
+  // a G-code post without a TOOLCHANGE block always pauses: before, the change was lost
+  const plain = parseCon(readFileSync('src/postp/gcode_mm.con', 'utf8'))
+  const lines = runPost(plain, rt, job).split(/\r?\n/)
+  expect(lines).toContain('(UTENSILE T1 Piana D6 2T)')
+  const at = lines.indexOf('M0')
+  expect(lines.filter(l => l === 'M0')).toHaveLength(1)                       // one change only: same tool for the first two
+  expect(lines.slice(at - 3, at + 3)).toEqual(['G0Z5.000', 'M5', '(CAMBIO UTENSILE: MONTA T2 Piana D3 2T - AZZERA Z - RIPRENDI)', 'M0', 'S24000M3', 'G4P3'])
+  expect(toolChanges(plain, rt)).toEqual({ changes: 1, pauses: 1 })
+  // a post with an automatic tool change keeps it, unless pause is asked for
+  const atc = parseCon(readFileSync('src/postp/Axyz_MultiTool_MM.con', 'utf8'))
+  expect(runPost(atc, rt, job)).not.toMatch(/\bM0\b/)
+  const paused = runPost(atc, rt, { ...job, pause: true }).split(/\r?\n/).map(l => l.replace(/^N\d+/, ''))
+  expect(paused).toContain('M0'); expect(paused.some(l => /T2M6/.test(l))).toBe(false)
+  // not G-code (plotter): never a pause
+  const hpgl = parseCon(readFileSync('src/postp/2dHPGL.con', 'utf8'))
+  expect(toolChanges(hpgl, rt, true).pauses).toBe(0)
 })

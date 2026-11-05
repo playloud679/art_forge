@@ -1,6 +1,6 @@
 # ArtForge (`art_forge`)
 
-![version](https://img.shields.io/badge/version-0.13.2-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
+![version](https://img.shields.io/badge/version-0.14.1-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
 
 Browser app for 2D vectors and CNC milling toolpaths, modelled on ArtCAM's 2D workflow. Builds to one self-contained `dist/index.html` that also runs from disk (`file://`).
 
@@ -11,6 +11,18 @@ npm install
 npm run dev     # dev server
 npm test        # Vitest suite (tests/)
 npm run build   # type-check + single-file build to dist/index.html
+```
+
+## Scripting API
+
+The page exposes `window.artforge` (console, Playwright, browser extensions): draw, build toolpaths with cutting data from tool + material, order them for machining, get G-code. Everything lands in the open document and is undoable. See [`docs/modules/ui/api.md`](docs/modules/ui/api.md).
+
+```js
+artforge.page({ w: 400, h: 300, t: 18, mat: 'mdf' })
+const part = artforge.rect({ x: 10, y: 10, w: 180, h: 120, radius: 5 })
+artforge.toolpath({ kind: 'profile-out', shapes: part, tool: 'Piana Ø6 2T', depth: 18, tabs: 4, tabWidth: 6, tabHeight: 2 })
+artforge.optimize()
+const nc = artforge.gcode('gcode_mm')
 ```
 
 ## Layout

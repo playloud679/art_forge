@@ -193,6 +193,23 @@ const inPoly = (pt: { x: number; y: number }, poly: Poly) => {
 export const hasNesting = (polys: Poly[]) => polys.some((a, i) => polys.some((b, j) => i !== j && a.every(q => inPoly(q, b))))
 
 /**
+ * Visit items greedily, nearest first: from the tool's position `at()`, emit the item with the smallest `dist`, then go on
+ * from wherever that left the tool. `waits(t, rest)` holds an item back while others must come first (a contour before
+ * the holes inside it are cut). Greedy nearest neighbour: not the shortest tour, but O(n²) and close for real drawings.
+ */
+function nearestFirst<T>(items: T[], dist: (t: T, from: Pt) => number, emit: (t: T) => void, at: () => Pt, waits?: (t: T, rest: T[]) => boolean) {
+  const rest = [...items]
+  while (rest.length) {
+    const from = at()
+    let best = -1, bd = Infinity
+    rest.forEach((t, i) => { if (waits?.(t, rest)) return; const d = dist(t, from); if (best < 0 || d < bd) { best = i; bd = d } })
+    if (best < 0) best = 0                                // a cycle of waits cannot happen with real nesting; never stall
+    emit(rest.splice(best, 1)[0]!)
+  }
+}
+const nearestVertex = (polys: Poly[], q: Pt) => Math.min(...polys.flatMap(r => r.map(v => Math.hypot(v.x - q.x, v.y - q.y))))
+
+/**
  * What 'auto' means: with one figure inside another the work is the area between them (outer minus inner, i.e. even-odd).
  * Otherwise a pocket still uses even-odd (disjoint figures are each pocketed), while a profile follows each figure on its own.
  */
@@ -205,6 +222,8 @@ export function effectiveMulti(p: OpParams, polys: Poly[]) {
 export function generate(shapes: Shape[], p: OpParams): Toolpath {
   const r = p.tool.diameter / 2
   const moves: Move[] = []
+  // where the tool is: the last move, or the page origin before the first one
+  const at = (): Pt => moves.length ? moves[moves.length - 1]! : { x: 0, y: 0 }
   const closed = shapes.filter(s => s.closed && s.pts.length >= 3).map(s => s.pts)
   const levels = depthLevels(p.depth, p.passDepth)
   const mode = effectiveMulti(p, closed)
@@ -218,10 +237,10 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
   } else areas = mode === 'separate' || closed.length < 2 ? closed.map(c => [c]) : [regionOf(closed, mode)]
 
   if (p.kind === 'drill') {
-    for (const s of shapes) {
-      const c = s.closed && s.pts.length >= 3
-        ? { x: s.pts.reduce((a, q) => a + q.x, 0) / s.pts.length, y: s.pts.reduce((a, q) => a + q.y, 0) / s.pts.length }
-        : s.pts[0]!
+    const holes = shapes.filter(s => s.pts.length).map(s => s.closed && s.pts.length >= 3
+      ? { x: s.pts.reduce((a, q) => a + q.x, 0) / s.pts.length, y: s.pts.reduce((a, q) => a + q.y, 0) / s.pts.length }
+      : s.pts[0]!)
+    nearestFirst(holes, (c, q) => Math.hypot(c.x - q.x, c.y - q.y), c => {
       // peck drilling: one plunge per pass depth, out to safe Z to clear the chips, then fast back down to just above the bottom
       moves.push({ kind: 'rapid', x: c.x, y: c.y, z: p.safeZ })
       levels.forEach((z, li) => {
@@ -229,20 +248,19 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
         moves.push({ kind: 'plunge', x: c.x, y: c.y, z })
         moves.push({ kind: 'rapid', x: c.x, y: c.y, z: p.safeZ })
       })
-    }
+    }, at)
   } else if (p.kind === 'vcarve') {
     // V-carve by inward offsets: at distance d from the edge the tip goes down to d / tan(half angle), so the V bit just
     // touches the edge at the surface; narrow strokes are cut to a point, wide ones down to `depth` and then cleared flat
     const tanH = Math.tan(((p.vAngle ?? 60) / 2) * Math.PI / 180), maxD = p.depth, step = Math.max(0.02, p.vStep ?? 0.1)
     const flat = Math.max(step, 1.6 * maxD * tanH)     // at full depth the cone is 2·depth·tan wide: overlap 20 %
-    for (const polys of areas.flatMap(components)) {
+    nearestFirst(areas.flatMap(components), nearestVertex, polys => {
       let last: Move | null = null
       for (let d = step, rings = offsetPolys(polys, -d); rings.length; ) {
         const z = -Math.min(d / tanH, maxD), gap = d / tanH >= maxD ? flat : step
-        for (const ring of rings) {
-          if (ring.length < 3) continue
-          // the next contour starts at its point nearest to where the tool is; when that is close (it usually is: one step
-          // inward) the tool feeds straight there instead of going up to safe Z and back
+        // the contours of one step nearest first; each starts at its point nearest to where the tool is, and when that is
+        // close (it usually is: one step inward) the tool feeds straight there instead of going up to safe Z and back
+        nearestFirst(rings.filter(g => g.length >= 3), (g, q) => nearestVertex([g], q), ring => {
           let r = orient(ring, area(ring) > 0, p.dir)
           if (last) r = startNear(r, last)
           const mv = ringMoves(r, z, p, true), start = mv[1]!
@@ -251,40 +269,46 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
             moves.push({ kind: 'feed', x: start.x, y: start.y, z: start.z }, ...mv.slice(2))
           } else moves.push(...mv)
           last = moves[moves.length - 2]!
-        }
+        }, at)
         d += gap
         rings = offsetPolys(polys, -d)
       }
-    }
+    }, at)
   } else if (p.kind === 'pocket') {
     // rings: outer boundaries (counter-clockwise) have the wall outside, islands (clockwise) inside
     const allow = Math.max(0, p.allowance ?? 0), fdir = p.finishDir ?? p.dir, laps = (allow > 0 ? 1 : 0) + (p.springPass ? 1 : 0)
-    const lap = (ring: Poly, z: number, o: RingOpts, dir = p.dir) => { if (ring.length > 2) moves.push(...ringMoves(orient(ring, area(ring) > 0, dir), z, p, true, o)) }
-    for (const polys of areas) {
+    // each ring starts at its point nearest to the tool, and the rings of one offset are taken nearest first
+    const lap = (ring: Poly, z: number, o: RingOpts, dir = p.dir) => { if (ring.length > 2) moves.push(...ringMoves(startNear(orient(ring, area(ring) > 0, dir), at()), z, p, true, o)) }
+    const laps1 = (rings: Poly[], z: number, o: RingOpts, dir = p.dir) => nearestFirst(rings, (g, q) => nearestVertex([g], q), g => lap(g, z, o, dir), at)
+    // one separate piece at a time (an outline with its islands), all its levels, nearest piece first
+    const pieces = areas.flatMap(a => (a.length > 1 ? components(a) : [a]))
+    nearestFirst(pieces, nearestVertex, polys => {
       levels.forEach((z, li) => {
         const o: RingOpts = { ...NO_EXTRAS, zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0 }
         let rings = offsetPolys(polys, -r - allow)
         while (rings.length) {
-          for (const ring of rings) lap(ring, z, o)
+          laps1(rings, z, o)
           rings = offsetPolys(rings, -p.stepover * p.tool.diameter)
         }
       })
       // finishing lap on the walls (allowance), then the spring pass: same contour, full depth, finishing direction
-      for (let k = 0; k < laps; k++) for (const ring of offsetPolys(polys, -r)) lap(ring, -p.depth, NO_EXTRAS, fdir)
-    }
+      for (let k = 0; k < laps; k++) laps1(offsetPolys(polys, -r), -p.depth, NO_EXTRAS, fdir)
+    }, at)
   } else {
     const delta = p.kind === 'profile-out' ? r : p.kind === 'profile-in' ? -r : 0
     const allow = delta ? Math.max(0, p.allowance ?? 0) : 0
-    type Ring = { ring: Poly; closed: boolean }
+    // `src`: index of the contour a ring comes from (in `srcs`), so each contour is finished before the tool moves on
+    type Ring = { ring: Poly; closed: boolean; src: number }
+    const srcs: { pts: Poly; closed: boolean }[] = delta === 0 ? shapes.map(s => ({ pts: s.pts, closed: s.closed })) : areas.flat().map(c => ({ pts: c, closed: true }))
     // Holes (clockwise contours) offset the opposite way so the tool stays on the same side of the material; a ring that
     // shrank from its contour has the wall outside. On the line (delta 0) the drawing's own direction is kept.
     const ringsAt = (d: number, dir = p.dir): Ring[] => {
       const out: Ring[] = []
-      if (d === 0) shapes.forEach(s => out.push({ ring: s.pts, closed: s.closed }))
-      else for (const polys of areas) for (const c of polys) {
+      if (d === 0) srcs.forEach((s, i) => out.push({ ring: s.pts, closed: s.closed, src: i }))
+      else srcs.forEach(({ pts: c }, i) => {
         const s = area(c) > 0 ? d : -d
-        offsetPolys([c], s).forEach(o => out.push({ ring: orient(o, s < 0, dir), closed: true }))
-      }
+        offsetPolys([c], s).forEach(o => out.push({ ring: orient(o, s < 0, dir), closed: true, src: i }))
+      })
       return out
     }
     // finishing laps: one for the allowance, one more for the spring pass, in the finishing direction
@@ -301,12 +325,18 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
       const L = perimeter(ring, c)
       return centres.map(q => nearestS(ring, c, q)).filter(n => n.d <= allow + 0.01).flatMap(n => wrapIv(n.s - len / 2, n.s + len / 2, L))
     })
-    levels.forEach((z, li) => rough.forEach(({ ring, closed: c }, ri) => {
-      if (ring.length > 1) moves.push(...ringMoves(ring, z, p, c, { zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0, tabs: roughTabs[ri]!, tabZ }))
-    }))
-    for (let k = 0; k < laps; k++) finish.forEach(({ ring, closed: c }, ri) => {
-      if (ring.length > 1) moves.push(...ringMoves(ring, -p.depth, p, c, { ...NO_EXTRAS, tabs: finTabs[ri]!, tabZ }))
-    })
+    // one contour at a time, all its passes and finishing laps, nearest first; a closed contour waits while a contour
+    // inside it is still to cut, so holes are cut before the outline that frees the part
+    const inside = (a: number, b: number) => srcs[a]!.closed && srcs[b]!.closed && Math.abs(area(srcs[a]!.pts)) < Math.abs(area(srcs[b]!.pts)) && inPoly(srcs[a]!.pts[0]!, srcs[b]!.pts)
+    const entry = (k: number, q: Pt) => Math.min(Infinity, ...rough.filter(g => g.src === k && g.ring.length).map(g => Math.hypot(g.ring[0]!.x - q.x, g.ring[0]!.y - q.y)))
+    nearestFirst(srcs.map((_, k) => k), entry, k => {
+      levels.forEach((z, li) => rough.forEach(({ ring, closed: c, src }, ri) => {
+        if (src === k && ring.length > 1) moves.push(...ringMoves(ring, z, p, c, { zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0, tabs: roughTabs[ri]!, tabZ }))
+      }))
+      for (let n = 0; n < laps; n++) finish.forEach(({ ring, closed: c, src }, ri) => {
+        if (src === k && ring.length > 1) moves.push(...ringMoves(ring, -p.depth, p, c, { ...NO_EXTRAS, tabs: finTabs[ri]!, tabZ }))
+      })
+    }, at, (k, rest) => rest.some(j => j !== k && inside(j, k)))
   }
   if (moves.length) {
     const last = moves[moves.length - 1]!

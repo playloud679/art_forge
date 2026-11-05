@@ -3,28 +3,46 @@
 import type { Stock } from '../core/stock'
 import type { Move } from '../core/types'
 
-// Grid vertices carry only their height; x, y come from gl_VertexID. Normals come from screen-space derivatives (flat shading).
+// Grid vertices have no attributes: x, y come from gl_VertexID, the height and its neighbours from the height-map texture,
+// which gives a smooth normal per vertex (central differences) for per-pixel lighting.
 const VS_GRID = `#version 300 es
-uniform mat4 M; uniform int W; uniform vec3 size; uniform float cell;
-in float z; out vec3 p;
+uniform mat4 M; uniform int W; uniform int H; uniform vec3 size; uniform float cell; uniform highp sampler2D hm;
+out vec3 p; out vec3 nv;
+float hz(int x, int y) { return texelFetch(hm, ivec2(clamp(x, 0, W - 1), clamp(y, 0, H - 1)), 0).r; }
 void main() {
-  float ix = float(gl_VertexID % W), iy = float(gl_VertexID / W);
-  p = vec3(clamp((ix - 0.5) * cell, 0.0, size.x), clamp((iy - 0.5) * cell, 0.0, size.y), z);
+  int ix = gl_VertexID % W, iy = gl_VertexID / W;
+  p = vec3(clamp((float(ix) - 0.5) * cell, 0.0, size.x), clamp((float(iy) - 0.5) * cell, 0.0, size.y), hz(ix, iy));
+  nv = vec3((hz(ix - 1, iy) - hz(ix + 1, iy)) / (2.0 * cell), (hz(ix, iy - 1) - hz(ix, iy + 1)) / (2.0 * cell), 1.0);
   gl_Position = M * vec4(p, 1.0);
 }`
-// The tool: a unit cylinder (radius 1, height 1) placed and scaled by uniforms.
+// The tool: a mesh in mm with the tip at the origin (see toolMesh), moved to the tip position; q = local point for the flutes.
 const VS_TOOL = `#version 300 es
-uniform mat4 M; uniform vec4 tool;   // x, y, z of the tip, radius
-in vec3 a; out vec3 p;
-void main() { p = vec3(tool.xy + a.xy * tool.w, tool.z + a.z * 30.0); gl_Position = M * vec4(p, 1.0); }`
-// Cells cut through (at the bottom) are not drawn, so through cuts show as holes.
+uniform mat4 M; uniform vec3 tip;
+in vec3 a; out vec3 p; out vec3 q;
+void main() { q = a; p = tip + a; gl_Position = M * vec4(p, 1.0); }`
+// Steel, the cutting part with dark helical flutes: fl = flute length, nf = flutes, tw = twist (rad per mm of height).
+const FS_TOOL = `#version 300 es
+precision highp float;
+uniform vec3 col; uniform float fl; uniform float nf; uniform float tw;
+in vec3 p; in vec3 q; out vec4 o;
+void main() {
+  vec3 n = normalize(cross(dFdx(p), dFdy(p)));
+  float d = 0.35 + 0.65 * abs(dot(n, normalize(vec3(-0.35, -0.55, 1.0))));
+  vec3 c = col;
+  if (q.z < fl && length(q.xy) > 0.05) { float s = fract((atan(q.y, q.x) - q.z * tw) * nf / 6.2831853); c = s < 0.3 ? col * 0.45 : col * 1.12; }
+  else if (q.z >= fl) c = col * 0.9;
+  o = vec4(c * d, 1.0);
+}`
+// Cells cut through (at the bottom) are not drawn, so through cuts show as holes. Floors and slopes use the smooth normal;
+// steep faces (walls, block sides) the flat one from screen-space derivatives, so edges stay sharp.
 const FS = `#version 300 es
 precision highp float;
 uniform vec3 size; uniform vec3 col; uniform float deep;
-in vec3 p; out vec4 o;
+in vec3 p; in vec3 nv; out vec4 o;
 void main() {
   if (deep > 0.0 && p.z < -size.z + 0.01) discard;
   vec3 n = normalize(cross(dFdx(p), dFdy(p)));
+  if (abs(n.z) > 0.3) n = normalize(nv);
   float d = 0.35 + 0.65 * abs(dot(n, normalize(vec3(-0.35, -0.55, 1.0))));
   o = vec4(mix(col, col * 0.6, deep * clamp(-p.z / size.z, 0.0, 1.0)) * d, 1.0);
 }`
@@ -56,23 +74,43 @@ function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
   return p
 }
 
-/** Unit cylinder side and caps as a triangle list. */
-function cylinder(n = 24): Float32Array {
+/** What the 3D view needs to draw the cutter: radius and shape (flat end mill when neither vTan, ball nor drill). */
+export interface ToolLook { r: number; vTan?: number; ball?: boolean; drill?: boolean; flutes?: number }
+
+/**
+ * The cutter as a solid of revolution (triangle list, mm, tip at the origin, Z up) and its flute length.
+ * Profile from the tip: flat end, hemisphere (ball), cone of the V bit's angle, 118° point (drill); then the fluted body
+ * and the shank (3.175 / 6 mm for small cutters, else the cutting diameter).
+ */
+export function toolMesh(t: ToolLook, n = 32): { v: Float32Array; fl: number } {
+  const R = t.r, D = 2 * R, prof: [number, number][] = [[0, 0]]
+  let fl = Math.min(30, Math.max(4, 3 * D))
+  if (t.vTan && t.vTan > 0) { fl = R / t.vTan; prof.push([R, fl]) }
+  else if (t.ball) { for (let k = 1; k <= 8; k++) { const f = (k / 8) * Math.PI / 2; prof.push([R * Math.sin(f), R - R * Math.cos(f)]) } prof.push([R, fl]) }
+  else if (t.drill) { fl = Math.min(40, Math.max(6, 6 * D)); prof.push([R, R / Math.tan(59 * Math.PI / 180)], [R, fl]) }
+  else prof.push([R, 0], [R, fl])
+  const Rs = t.vTan || t.drill ? R : R <= 1.6 ? 1.5875 : R <= 3 ? 3 : R, top = fl + 25
+  if (Rs !== R) prof.push([Rs, fl + 1.5 * Math.abs(Rs - R)])
+  prof.push([Rs, top], [0, top])
   const v: number[] = []
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, [x0, y0, x1, y1] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)]
-    v.push(x0, y0, 0, x1, y1, 0, x1, y1, 1, x0, y0, 0, x1, y1, 1, x0, y0, 1, 0, 0, 0, x1, y1, 0, x0, y0, 0, 0, 0, 1, x0, y0, 1, x1, y1, 1)
+  for (let j = 0; j + 1 < prof.length; j++) {
+    const [r0, z0] = prof[j]!, [r1, z1] = prof[j + 1]!
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b)
+      v.push(r0 * ca, r0 * sa, z0, r0 * cb, r0 * sb, z0, r1 * cb, r1 * sb, z1, r0 * ca, r0 * sa, z0, r1 * cb, r1 * sb, z1, r1 * ca, r1 * sa, z1)
+    }
   }
-  return new Float32Array(v)
+  return { v: new Float32Array(v), fl }
 }
 
 export class View3D {
   private gl: WebGL2RenderingContext
   private grid: WebGLProgram; private toolP: WebGLProgram
-  private vao: WebGLVertexArrayObject; private zbuf: WebGLBuffer; private ibuf: WebGLBuffer; private count = 0
+  private vao: WebGLVertexArrayObject; private tex: WebGLTexture; private ibuf: WebGLBuffer; private count = 0
   private toolVao: WebGLVertexArrayObject; private toolN: number
   private st: Stock | null = null
-  private tool: { pos: Move; r: number } | null = null
+  private tool: ({ pos: Move } & ToolLook) | null = null
+  private toolKey = ''; private toolFl = 0; private toolBuf: WebGLBuffer
   private yaw = -2.0; private pitch = 0.75; private dist = 1
 
   /** Throws when the browser has no WebGL2. */
@@ -80,14 +118,15 @@ export class View3D {
     const gl = cv.getContext('webgl2', { antialias: true })
     if (!gl) throw new Error('Il browser non supporta WebGL2: la vista 3D non è disponibile.')
     this.gl = gl
-    this.grid = program(gl, VS_GRID, FS); this.toolP = program(gl, VS_TOOL, FS)
-    this.vao = gl.createVertexArray()!; this.zbuf = gl.createBuffer()!; this.ibuf = gl.createBuffer()!
+    this.grid = program(gl, VS_GRID, FS); this.toolP = program(gl, VS_TOOL, FS_TOOL)
+    this.vao = gl.createVertexArray()!; this.ibuf = gl.createBuffer()!; this.tex = gl.createTexture()!
+    gl.bindTexture(gl.TEXTURE_2D, this.tex)
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k!, v!)
     gl.bindVertexArray(this.vao)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.zbuf); const zl = gl.getAttribLocation(this.grid, 'z'); gl.enableVertexAttribArray(zl); gl.vertexAttribPointer(zl, 1, gl.FLOAT, false, 0, 0)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibuf)
     this.toolVao = gl.createVertexArray()!; gl.bindVertexArray(this.toolVao)
-    const cyl = cylinder(); this.toolN = cyl.length / 3
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, cyl, gl.STATIC_DRAW)
+    this.toolN = 0; this.toolBuf = gl.createBuffer()!
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.toolBuf)
     const al = gl.getAttribLocation(this.toolP, 'a'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 3, gl.FLOAT, false, 0, 0)
     gl.bindVertexArray(null)
 
@@ -105,7 +144,7 @@ export class View3D {
   }
 
   /** Show this stock (and the tool, if any); call again after carving it. */
-  show(st: Stock, tool: { pos: Move; r: number } | null) {
+  show(st: Stock, tool: ({ pos: Move } & ToolLook) | null) {
     const gl = this.gl
     if (st !== this.st) {
       // new block: triangle indices over the (nx+2) × (ny+2) vertices
@@ -116,10 +155,15 @@ export class View3D {
       this.count = k
       gl.bindVertexArray(this.vao)
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW)
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.zbuf); gl.bufferData(gl.ARRAY_BUFFER, st.z, gl.DYNAMIC_DRAW)
+      gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, W, H, 0, gl.RED, gl.FLOAT, st.z)
       gl.bindVertexArray(null)
-    } else { gl.bindBuffer(gl.ARRAY_BUFFER, this.zbuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, st.z) }
+    } else { gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, st.nx + 2, st.ny + 2, gl.RED, gl.FLOAT, st.z) }
     this.tool = tool
+    const key = tool ? [tool.r, tool.vTan, tool.ball, tool.drill].join() : ''
+    if (tool && key !== this.toolKey) {   // a different cutter: rebuild its mesh
+      const m = toolMesh(tool); this.toolKey = key; this.toolFl = m.fl; this.toolN = m.v.length / 3
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.toolBuf); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW)
+    }
     this.draw()
   }
 
@@ -137,11 +181,16 @@ export class View3D {
       gl.uniform3f(gl.getUniformLocation(p, 'size'), st.w, st.h, st.t); gl.uniform3f(gl.getUniformLocation(p, 'col'), ...col); gl.uniform1f(gl.getUniformLocation(p, 'deep'), deep)
     }
     set(this.grid, [0.86, 0.72, 0.52], 1)                                   // light wood
-    gl.uniform1i(gl.getUniformLocation(this.grid, 'W'), st.nx + 2); gl.uniform1f(gl.getUniformLocation(this.grid, 'cell'), st.cell)
+    gl.uniform1i(gl.getUniformLocation(this.grid, 'W'), st.nx + 2); gl.uniform1i(gl.getUniformLocation(this.grid, 'H'), st.ny + 2)
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(gl.getUniformLocation(this.grid, 'hm'), 0); gl.uniform1f(gl.getUniformLocation(this.grid, 'cell'), st.cell)
     gl.bindVertexArray(this.vao); gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_INT, 0)
     if (this.tool) {
       set(this.toolP, [0.55, 0.6, 0.68], 0)                                 // steel grey
-      const t = this.tool; gl.uniform4f(gl.getUniformLocation(this.toolP, 'tool'), t.pos.x, t.pos.y, t.pos.z, t.r)
+      const t = this.tool, P = this.toolP, nf = t.flutes || 2
+      gl.uniform3f(gl.getUniformLocation(P, 'tip'), t.pos.x, t.pos.y, t.pos.z)
+      gl.uniform1f(gl.getUniformLocation(P, 'fl'), this.toolFl); gl.uniform1f(gl.getUniformLocation(P, 'nf'), nf)
+      // 30° helix (straight flutes on a V bit): twist = tan(30°) / r
+      gl.uniform1f(gl.getUniformLocation(P, 'tw'), t.vTan ? 0 : Math.tan(Math.PI / 6) / Math.max(t.r, 0.1))
       gl.bindVertexArray(this.toolVao); gl.drawArrays(gl.TRIANGLES, 0, this.toolN)
     }
     gl.bindVertexArray(null)

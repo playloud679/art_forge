@@ -1,8 +1,9 @@
 // Docs: docs/modules/ui/paths-panel.md
 import type { Doc } from '../core/doc'
-import { parseCon, runPost } from '../core/post'
-import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, originOf, toRuntime } from '../core/toolpaths'
+import { parseCon, runPost, toolChanges } from '../core/post'
+import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, originOf, pathLengths, toRuntime } from '../core/toolpaths'
 import { icon } from './icons'
+import { DEFAULT_POST, postTexts } from './posts'
 import { mountToolLibrary } from './tool-library'
 import { feedUnit } from './units'
 import { REACH, type CutData } from '../core/tools'
@@ -13,28 +14,21 @@ import { View3D } from './view3d'
 import type { MultiMode, OpKind, OpParams, Shape, Tool, ToolpathDef, ToolShape } from '../core/types'
 import type { Editor } from './editor'
 
-// Post-processors are bundled into the page so it also runs from file://
-const POSTS = import.meta.glob('../postp/*.{con,CON}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const postTexts: Record<string, string> = Object.fromEntries(Object.entries(POSTS).map(([k, v]) => [k.split('/').pop()!, v]))
-
-const simPaths = (defs: ToolpathDef[]) => defs.map(d => ({
+/** The 3D-view / timing description of toolpaths for `core/sim`. */
+export const simPaths = (defs: ToolpathDef[]) => defs.map(d => ({
   moves: movesOf(d), diameter: d.params.tool.diameter, feed: d.params.tool.feed, plunge: d.params.tool.plunge,
   // the cutter's shape for the 3D view: a V-carve, or a V bit in any toolpath, cuts a cone; a ball nose a sphere
   vTan: d.params.kind === 'vcarve' ? Math.tan(((d.params.vAngle ?? 60) / 2) * Math.PI / 180)
     : d.params.tool.shape === 'vbit' && d.params.tool.angle ? Math.tan((d.params.tool.angle / 2) * Math.PI / 180) : undefined,
-  ball: d.params.tool.shape === 'ball',
+  ball: d.params.tool.shape === 'ball', drill: d.params.tool.shape === 'drill', flutes: d.params.tool.flutes,
 }))
 /** Minutes as m:ss. */
 const fmt = (min: number) => { const s = Math.round(min * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 
 /** Cutting and rapid length in mm, and the estimated machining time (feed, plunge and rapid rates). */
 function stats(t: ToolpathDef) {
-  const m = movesOf(t); let cut = 0, rapid = 0
-  for (let i = 1; i < m.length; i++) {
-    const a = m[i - 1]!, b = m[i]!, d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
-    if (b.kind === 'rapid') rapid += d; else cut += d
-  }
-  return { moves: m.length, cut, rapid, minutes: simulate(simPaths([t])).total }
+  const m = movesOf(t)
+  return { moves: m.length, ...pathLengths(m), minutes: simulate(simPaths([t])).total }
 }
 
 export function mountPathsPanel(doc: Doc, ed: Editor) {
@@ -46,6 +40,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
 
   const sel = $<HTMLSelectElement>('post')
   for (const n of Object.keys(postTexts).sort((a, b) => a.localeCompare(b))) { const o = document.createElement('option'); o.value = n; o.textContent = n.replace(/\.con$/i, ''); sel.append(o) }
+  sel.value = DEFAULT_POST
 
   ed.pathProvider = () => doc.toolpaths.filter(t => t.visible).map(t => ({ moves: movesOf(t), selected: doc.tpSel.includes(t.id) }))
   ed.onDeleteKey = () => {
@@ -307,10 +302,13 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     const cfg = parseCon(postTexts[sel.value] ?? '')
     ext = cfg.extension || 'nc'
     const rt = toRuntime(defs, originOf(doc.page))
-    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs, doc.page) })
+    const pause = $<HTMLInputElement>('tppause').checked
+    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs, doc.page), pause })
     $<HTMLTextAreaElement>('out').value = gcode
-    const nt = new Set(rt.map(t => t.tool.number)).size
-    say(`G-code: ${defs.length} ${defs.length === 1 ? 'percorso' : 'percorsi'}, ${nt} ${nt === 1 ? 'utensile' : 'utensili'}, ${gcode.split(/\r?\n/).length - 1} righe`)
+    const nt = new Set(rt.map(t => t.tool.number)).size, tc = toolChanges(cfg, rt, pause)
+    const tcText = !tc.changes ? '' : tc.pauses ? ` · ${tc.pauses} ${tc.pauses === 1 ? 'pausa' : 'pause'} per cambio utensile (M0)`
+      : cfg.lists['TOOLCHANGE']?.length ? ` · ${tc.changes} cambi utensile` : ` · attenzione: questo post non sa cambiare utensile, esporta i percorsi per utensile`
+    say(`G-code: ${defs.length} ${defs.length === 1 ? 'percorso' : 'percorsi'}, ${nt} ${nt === 1 ? 'utensile' : 'utensili'}, ${gcode.split(/\r?\n/).length - 1} righe${tcText}`)
   }
 
   // ---- simulation: the selected toolpaths (or all visible ones) in list order ----
@@ -334,7 +332,8 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     if (!on3d || !sim || !v3) return
     if (carver?.sim !== sim) carver = new Carver(makeStock(doc.page.w, doc.page.h, doc.page.t), sim)   // toolpaths or page changed
     const at = carver.to(time)
-    v3.show(carver.st, at ? { pos: at.pos, r: sim.paths[at.k]!.diameter / 2 } : null)
+    const sp = at && sim.paths[at.k]!
+    v3.show(carver.st, sp ? { pos: at.pos, r: sp.diameter / 2, vTan: sp.vTan, ball: sp.ball, drill: sp.drill, flutes: sp.flutes } : null)
   }
   $('sim3d').addEventListener('click', () => {
     if (on3d) return set3d(false)
@@ -375,6 +374,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   $('tpup').addEventListener('click', () => shift(-1))
   $('tpdown').addEventListener('click', () => shift(1))
   $('tpdl').addEventListener('click', generateCode)
+  $('tppause').addEventListener('change', () => { if (gcode) generateCode() })
   $('dl').addEventListener('click', () => {
     if (!gcode) generateCode()
     if (!gcode) return

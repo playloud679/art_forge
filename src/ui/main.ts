@@ -10,6 +10,7 @@ import { mountPathsPanel } from './paths-panel'
 import { mountTextPanel } from './text-panel'
 import { mountSeriesPanel } from './series-panel'
 import { mountProject } from './project'
+import { mountApi } from './api'
 import { icon } from './icons'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -118,6 +119,23 @@ document.querySelectorAll<HTMLElement>('[data-ic]').forEach(b => {
   btn.addEventListener('click', () => set(!document.body.classList.contains('compact')))
 }
 
+// interface zoom (− / % / + in the status bar): CSS zoom on <html> via --uiz, remembered in this browser
+{
+  const set = (z: number) => {
+    z = Math.min(2, Math.max(0.6, Math.round(z * 10) / 10))
+    document.documentElement.style.setProperty('--uiz', String(z)); $('zv').textContent = `${Math.round(z * 100)}%`
+    try { localStorage.setItem('artforge.zoom', String(z)) } catch { /* not remembered */ }
+    dispatchEvent(new Event('resize'))   // canvases re-measure themselves
+  }
+  const cur = () => +getComputedStyle(document.documentElement).getPropertyValue('--uiz') || 1
+  let saved = 1
+  try { saved = +(localStorage.getItem('artforge.zoom') ?? 1) || 1 } catch { /* not available */ }
+  set(saved)
+  $('zout').addEventListener('click', () => set(cur() - 0.1))
+  $('zin').addEventListener('click', () => set(cur() + 0.1))
+  $('zv').addEventListener('click', () => set(1))
+}
+
 // ---------- helpers ----------
 const sel = () => doc.selected
 /** Run a mutation of the selection as one undo step. */
@@ -218,15 +236,15 @@ $('exp').addEventListener('click', () => {
 doc.onChange(syncPanel)
 syncPanel(); const createPanel = mountCreatePanel(doc, ed); mountPathsPanel(doc, ed); mountTextPanel(doc); onToolPanels = mountSeriesPanel(doc, ed).onTool; ed.fit()
 // project files (.afg): open, save, new; after a load the page size inputs and the current colour follow the document
-const project = mountProject(doc, ed, {
-  afterLoad: () => {
-    $<HTMLInputElement>('pgw').value = String(doc.page.w); $<HTMLInputElement>('pgh').value = String(doc.page.h); $<HTMLInputElement>('pgt').value = String(doc.page.t)
-    $<HTMLSelectElement>('pxy').value = doc.page.xy ?? 'bl'; $<HTMLSelectElement>('pz0').value = doc.page.z0 ?? 'top'
-    cur.innerHTML = `<i style="background:${doc.color || '#000'}"></i>`
-  },
-  importDrawing,
-})
+const pageInputs = () => {
+  $<HTMLInputElement>('pgw').value = String(doc.page.w); $<HTMLInputElement>('pgh').value = String(doc.page.h); $<HTMLInputElement>('pgt').value = String(doc.page.t)
+  $<HTMLSelectElement>('pxy').value = doc.page.xy ?? 'bl'; $<HTMLSelectElement>('pz0').value = doc.page.z0 ?? 'top'
+  cur.innerHTML = `<i style="background:${doc.color || '#000'}"></i>`
+}
+const project = mountProject(doc, ed, { afterLoad: pageInputs, importDrawing })
 void project
+// window.artforge: scripting API on the same document (ui/api)
+mountApi(doc, { afterPage: pageInputs, fit: () => ed.fit() })
 // a click with a shape tool inserts the panel's shape at that point, on the grid
 ed.placeTools = new Set<Tool>(['rect', 'rectc', 'circle', 'ellipse', 'polygon', 'star'])
 ed.opApi = { preview: (t, h) => createPanel.opPreview(t, h), apply: (t, h) => createPanel.opApply(t, h) }

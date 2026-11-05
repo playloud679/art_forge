@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-11-05
+
+### Added
+- **Interface zoom** (`ui/shell`): − / % / + buttons at the right of the status bar scale the whole interface from 60% to 200% in 10% steps (click the percentage to go back to 100%), remembered in `localStorage` `artforge.zoom`. CSS `zoom` on `<html>` via `--uiz`; the body height is divided by it so the layout still fills the window; the on-canvas number fields (`ui/entry`) compensate for it.
+- **Real cutter in the 3D view** (`ui/view3d`): the tool is no longer a plain cylinder but its real shape — flat end, ball nose hemisphere, V bit cone of its angle, 118° drill point — with helical flutes (as many as the tool has; straight on V bits) over the cutting length and the shank (3.175 / 6 mm for small cutters). `SimPath` carries `drill` and `flutes` for it.
+- **Sharper 3D view** (`core/stock`, `ui/view3d`): the block has up to 1 000 000 cells (was 200 000; 200×150 mm: 0.17 mm cells instead of 0.39 mm, smaller pages down to 0.05 mm) and smooth shading — heights in a texture, normal per vertex lit per pixel, flat only on walls so edges stay sharp. Ball-nose scallops, V-carve slopes and rounded pocket corners now show.
+- **Snap «Su linea»** (`ui/editor`): when no endpoint, midpoint, centre or crossing is in reach, the cursor snaps to the nearest point on any segment of any shape, selected or not (hourglass marker). Before, a point in the middle of a side of another vector could not be hit.
+
+### Fixed
+- **Typed numbers lost while drawing** (`ui/editor`, `ui/entry`): a digit, `.`, `,` or `-` typed while the on-canvas fields are shown goes into the focused field, else the first one (L), even when the field had lost the focus (after a drag or a click elsewhere). Panel fields keep their own typing.
+- **On-canvas fields covering the pointer** (`ui/entry`): the length/angle fields while drawing are pushed out of a 28 px zone around the pointer and the snapped point, so they no longer hide where you are aiming.
+
+### Changed
+- **Docs/Test**: new `tests/toolmesh.test.ts`; `ui/shell`, `ui/entry`, `ui/editor`, `ui/view3d`, `core/sim` docs updated; `VERSION`, `package.json`, README badge set to 0.14.1. Validation: `npm test` 171/171, `npm run build` ok; headless Chrome (SwiftShader) 3D simulation of a pocket with Piana Ø6 2T and Sferica Ø4 2T and a profile with A V 90° Ø6: each cutter drawn with its own shape; 110×80 mm ball-nose pocket: smooth floor with scallops, rounded walls; headless Chrome from `file://`: at 130% the layout fills the window and the status bar shows «130%»; unselected closed triangle, polyline tool, first point and live segment: «Punto medio» at the side midpoint, «Su linea» on a side, «Estremo» at a vertex; fields clear of the pointer; with the focus on the page body, typing «7» while a segment is live puts 7 in the L field and focuses it.
+
+## [0.14.0] - 2026-11-04
+
+### Added
+- **Scripting API `window.artforge`** (`ui/api`): page and material, drawing (`rect`, `circle`, `ellipse`, `polygon`, `star`, `polyline`, `arc`, `svg`, `dxf`), editing (`move`, `rotate`, `boolean`, `offset`, `remove`, `select`), tools and cutting data (`materials`, `tools`, `cutData`), toolpaths (`toolpath` with rpm/feeds/pass/stepover computed from tool + material unless given, `toolpaths` with cut/rapid length and time, `moves`, `removeToolpaths`, `optimize`), output (`posts`, `gcode`, `save`, `load`), `undo`/`redo`, `version`. Each change is one undo step and redraws the editor; errors throw `artforge: …`.
+- **Manual tool change** (`core/post`): toolpaths chained in one program stop at each change of tool — up to safe Z, `M5`, a comment naming the tool to mount, `M0`, then `S…M3` at the new speed and a 3 s spin-up. On request (*Pausa al cambio utensile (M0)* in the G-code section, `artforge.gcode(post, ids, { pause: true })`), and always for G-code posts without a tool-change block. The program also names the first tool; the panel reports the pauses.
+- **Machining order** `sortOps` (via `artforge.optimize()`): drilling → pockets/V-carve → inside/on-line profiles → outside profiles last, grouped by tool to save tool changes.
+
+### Fixed
+- **Lost tool changes**: with the 135 posts that have no tool-change block (`gcode_mm` among them) a job with several tools went on with the first tool and its speed. Now a manual tool-change pause is written for G-code posts; non-G-code posts get a warning in the panel.
+
+### Changed
+- **Default post-processor** `gcode_arc_mm` (G-code in mm): preselected in the G-code section (before: the first in alphabetical order, the HPGL plotter) and used by `artforge.gcode()` without a name.
+- **Fewer rapids** in every generated toolpath: holes, contours and pocket pieces are visited nearest first; a profile finishes one contour (all passes and finishing laps) before the next, holes before the outline around them; pocket rings start near the tool; V-carve contours of each step are taken nearest first. 12 parts 60×60 mm, Ø6, 12 mm deep: rapids 8796 → 1700 mm (profiles), 97668 → 10233 mm (pockets); 30 scattered holes 5539 → 3594 mm. Existing projects regenerate with the new order (moves are derived data; the file format is unchanged).
+- **Docs/Test**: new `docs/modules/ui/api.md`, `tests/optimize.test.ts`; `docs/INDEX.md`, `core/toolpath`, `ui/paths-panel`, `ui/shell` docs updated; post list moved to `ui/posts`; `VERSION`, `package.json`, README badge set to 0.14.0. Validation: `npm test` 167/167 passed, `npm run build` ok; headless Chrome from `file://`: page + rect/circle/star, three toolpaths with computed data (Ø6 in MDF: 21200 rpm, 6000 mm/min), `optimize()` → drill, pocket, profile-out; `gcode()` 3590 lines; unknown tool throws; rosette (V-carve V90 Ø12 + cut-out Ø6) with `gcode_mm` → one pause block, panel reports «1 pausa per cambio utensile (M0)»; no errors.
+
 ## [0.13.2] - 2026-11-02
 
 ### Fixed
