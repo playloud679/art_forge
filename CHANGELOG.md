@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.3] - 2026-11-06
+
+### Changed
+- **ArtCAM toolpath colour** (`ui/shell`): toolpaths and the simulated cut are drawn brick red (`--cut` #a83838, measured on an ArtCAM 2D view) instead of blue; the selected toolpath stays in the highlight colour.
+- **Toolpaths only on the Percorsi tab** (`ui/editor`, `ui/paths-panel`): on Assistente and Progetto the canvas shows just the drawing; toolpaths and the simulation come back when you return to Percorsi.
+- **Docs/Test**: `ui/editor`, `ui/paths-panel`, `ui/shell` docs updated; `VERSION`, `package.json`, README badge set to 0.14.3. Validation: `npm test` 171/171, `npm run build` ok; headless Chrome, circle with a pocket: coloured canvas pixels 130 on Assistente (axes only), 11537 on Percorsi, 130 back on Assistente.
+
 ## [0.14.2] - 2026-11-05
 
 ### Changed

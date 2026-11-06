@@ -94,6 +94,8 @@ export class Editor {
   showDims = true
   private created: { ids: number[]; sig: string; dims: Dim[] } | null = null
   pathProvider: () => { moves: Move[]; selected: boolean }[] = () => []
+  /** Draw toolpaths and the simulation (the paths panel turns it off outside the Percorsi tab). */
+  showPaths = true
   /** Simulation shown on the canvas: the material removed up to `time` and the tool at that moment (set by the paths panel). */
   sim: { s: Sim; time: number } | null = null
   /** Return true when the Delete key was consumed elsewhere (e.g. to delete toolpaths). */
@@ -952,9 +954,9 @@ export class Editor {
     for (const s of this.doc.shapes) {
       path(s.pts, s.closed); ctx.lineWidth = selSet.has(s.id) ? 2 : 1.2; ctx.strokeStyle = selSet.has(s.id) ? sel_ : (s.color ?? fg); ctx.stroke()
     }
-    if (this.sim) this.drawSim(this.sim.s, this.sim.time, cut)
+    if (this.sim && this.showPaths) this.drawSim(this.sim.s, this.sim.time, cut)
     // toolpaths: cutting moves solid, selected ones heavier with their rapid moves dotted
-    for (const tp of this.pathProvider()) {
+    for (const tp of this.showPaths ? this.pathProvider() : []) {
       ctx.strokeStyle = tp.selected ? this.css('--hl') : cut; ctx.lineWidth = tp.selected ? 2.2 : 1; ctx.beginPath(); let pen = false
       for (const m of tp.moves) {
         const s = this.w2s(m)
