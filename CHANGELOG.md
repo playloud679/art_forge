@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-11-05
+
+### Changed
+- **Percorsi tab less crowded** (`ui/shell`): *Simulazione*, *Impostazioni percorso* and *G-code* are an accordion — opening one closes the others; at start only *Impostazioni percorso* is open. The toolpath list stays as it is.
+- **3D view closes when leaving Percorsi** (`ui/paths-panel`): switching to Assistente or Progetto with the 3D view on goes back to the 2D drawing.
+- **Docs/Test**: `ui/shell`, `ui/paths-panel` docs updated; `VERSION`, `package.json`, README badge set to 0.14.2. Validation: `npm test` 171/171, `npm run build` ok; headless Chrome: start sim=closed/settings=open/G-code=closed, opening Simulazione closes settings, opening G-code closes Simulazione, 3D on then Assistente → 2D canvas back.
+
 ## [0.14.1] - 2026-11-05
 
 ### Added

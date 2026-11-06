@@ -335,6 +335,8 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     const sp = at && sim.paths[at.k]!
     v3.show(carver.st, sp ? { pos: at.pos, r: sp.diameter / 2, vTan: sp.vTan, ball: sp.ball, drill: sp.drill, flutes: sp.flutes } : null)
   }
+  // leaving the Percorsi tab goes back to the 2D drawing
+  document.querySelectorAll<HTMLButtonElement>('#tabs button[data-t]').forEach(b => b.addEventListener('click', () => { if (on3d && b.dataset.t !== 'paths') set3d(false) }))
   $('sim3d').addEventListener('click', () => {
     if (on3d) return set3d(false)
     if (!sim) { if (!simBuild()) return say('Crea almeno un percorso'); time = sim!.total }   // nothing simulated yet: show the finished work

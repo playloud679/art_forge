@@ -222,19 +222,19 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
   <div class="row c2"><button class="b" id="demo">Esempio</button><button class="b" id="exp">Esporta DXF</button></div>
  </details>
  </div>
- <div class="tab" data-tab="paths" hidden>
- <details open><summary>Percorsi utensile</summary>
+ <div class="tab" data-tab="paths" data-acc hidden>
+ <details open class="keep"><summary>Percorsi utensile</summary>
   <div class="tphead"><span>Percorso</span><span>Mostra in 2D</span></div>
   <div id="tplist" class="tplist" tabindex="0" role="listbox" aria-label="Percorsi utensile"></div>
   <div class="row c4"><button class="b" id="tpup" title="Sposta in su (ordine di lavorazione)">▲ Su</button><button class="b" id="tpdown" title="Sposta in giù">▼ Giù</button><button class="b" id="tpdup">Duplica</button><button class="b" id="tpdel" title="Elimina (Canc)">Elimina</button></div>
   <div class="hint" id="tpinfo"></div>
  </details>
- <details open><summary title="L’utensile percorre i percorsi selezionati (o tutti quelli visibili) e mostra il materiale asportato">Simulazione</summary>
+ <details id="simsec"><summary title="L’utensile percorre i percorsi selezionati (o tutti quelli visibili) e mostra il materiale asportato">Simulazione</summary>
   <input id="simbar" type="range" min="0" max="1000" value="0" aria-label="Avanzamento della simulazione">
   <div class="row c4"><button class="b" id="simplay">▶ Avvia</button><button class="b" id="simstop" title="Chiudi la simulazione e la vista 3D">■ Stop</button><button class="b" id="sim3d" aria-pressed="false" title="Vista 3D del materiale lavorato (spessore in Progetto)">3D</button><select id="simspeed" title="Velocità rispetto al tempo reale" aria-label="Velocità"><option value="10">10×</option><option value="50" selected>50×</option><option value="200">200×</option><option value="1000">1000×</option></select></div>
   <div class="hint" id="siminfo"></div>
  </details>
- <details open><summary>Impostazioni percorso</summary>
+ <details open id="tpsec"><summary>Impostazioni percorso</summary>
   <label>Nome<input id="tname" type="text" placeholder="automatico"></label>
   <div id="opgrid" class="opgrid" role="radiogroup" aria-label="Lavorazione"></div>
   <input type="hidden" id="kind" value="profile-out">
@@ -271,7 +271,7 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
   <div class="row c2"><button class="pri" id="tpcreate" title="Usa i vettori selezionati, o tutti se non c’è selezione">Crea percorso</button><button class="b" id="tpupdate" title="Applica queste impostazioni ai percorsi selezionati">Aggiorna selezionato</button></div>
   <div class="hint" id="tpmsg"></div>
  </details>
- <details open><summary>G-code</summary>
+ <details id="gcsec"><summary>G-code</summary>
   <label>Post-processor<select id="post"></select></label>
   <label title="Per macchine senza cambio automatico: a ogni cambio utensile il mandrino si ferma (M5), la macchina attende (M0) che monti la nuova fresa e riprendi, poi riparte alla nuova velocità. I post G-code senza blocco di cambio utensile si fermano sempre."><input id="tppause" type="checkbox">Pausa al cambio utensile (M0)</label>
   <div class="hint" id="tpexp"></div>

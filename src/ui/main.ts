@@ -64,6 +64,12 @@ document.querySelectorAll<HTMLButtonElement>('#tabs button[data-t]').forEach(b =
   document.querySelectorAll<HTMLElement>('#tabs button[data-t]').forEach(x => x.classList.toggle('on', x === b))
   document.querySelectorAll<HTMLElement>('.tab').forEach(t => { t.hidden = t.dataset.tab !== b.dataset.t })
 }))
+// accordion: in a [data-acc] container opening a section closes its sibling sections (those marked .keep stay as they are)
+document.querySelectorAll<HTMLElement>('[data-acc]').forEach(c => c.addEventListener('toggle', e => {
+  const d = e.target as HTMLDetailsElement
+  if (d.parentElement !== c || !d.open || d.classList.contains('keep')) return
+  for (const x of c.querySelectorAll<HTMLDetailsElement>(':scope > details:not(.keep)')) if (x !== d) x.open = false
+}, true))   // 'toggle' does not bubble: listen in the capture phase
 
 // ---------- colour palette bar: Exec/DEFAULT.PAL, in the order ArtCAM shows it ----------
 const PALETTE = ['#000000', '#ffffff', '#00ffff', '#3142dd', '#5ebe50', '#d80e22', '#a32ce2', '#ffff80', '#afa036', '#facc14']
