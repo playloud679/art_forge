@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.5] - 2026-11-06
+
+### Added
+- **Editable quotes** (`core/dims`, `ui/editor`): double click a length or radius quote of the selection, type the value, Enter. Width/height stretch the selection from the quote's start (a rounded rectangle keeps its corners); a radius resizes the circle, arc or polygon, or only the outer / inner points of a star; a radius also accepts `Ø`/`D` + diameter. One undo step; Esc cancels. Angles and the corner radius stay read-only.
+- **Docs/Test**: `core/dims`, `ui/editor` docs; 3 new tests in `tests/dims.test.ts`. `VERSION`, `package.json`, README badge set to 0.14.5.
+
+## [0.14.4] - 2026-11-06
+
+### Changed
+- **2D simulation as in ArtCAM** (`ui/editor`): the canvas no longer paints the swept area (translucent bands as wide as the cutter, darker where toolpaths overlap); it shows only the toolpath lines and the tool moving along them. The removed material is in the 3D view.
+- **Docs**: `ui/editor`, `ui/shell` docs updated; `VERSION`, `package.json`, README badge set to 0.14.4.
+
 ## [0.14.3] - 2026-11-06
 
 ### Changed

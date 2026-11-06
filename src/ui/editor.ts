@@ -5,7 +5,7 @@ import { arcFitted, circle, ellipse, polygon, rectangle, star } from '../core/cr
 import { inFace, type Face } from '../core/faces'
 import { boxTarget, centerBox, polarTarget, roundStep } from '../core/entry'
 import { DataEntry, type EntryField } from './entry'
-import { arcDims, bboxDims, circleDims, ellipseDims, polygonDims, polylineDims, rectDims, starDims, type Dim } from '../core/dims'
+import { arcDims, bboxDims, circleDims, dimValue, editable, editDim, ellipseDims, f as fmtDim, polygonDims, polylineDims, rectDims, starDims, type Dim } from '../core/dims'
 import type { Move, Pt, Shape } from '../core/types'
 import { toolAt, type Sim } from '../core/sim'
 import { originOf } from '../core/toolpaths'
@@ -93,6 +93,9 @@ export class Editor {
   previewDims: Dim[] = []
   showDims = true
   private created: { ids: number[]; sig: string; dims: Dim[] } | null = null
+  /** Quotes drawn last that describe the selection (creation quotes or overall size), with their label boxes in canvas px — double click one to type a new value. */
+  private dimHits: { dims: Dim[]; i: number; x0: number; y0: number; x1: number; y1: number }[] = []
+  private qedit: HTMLElement | null = null
   pathProvider: () => { moves: Move[]; selected: boolean }[] = () => []
   /** Draw toolpaths and the simulation (the paths panel turns it off outside the Percorsi tab). */
   showPaths = true
@@ -194,18 +197,22 @@ export class Editor {
     }
   }
 
-  private drawDims(dims: Dim[]) {
+  private drawDims(dims: Dim[], editableSet: boolean) {
     const ctx = this.ctx, col = this.css('--dim'), bg = this.css('--page')
+    this.dimHits = []
+    let di = 0
     ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1; ctx.font = '11.5px Arial, Helvetica, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     const label = (x: number, y: number, text: string) => {
       const w = ctx.measureText(text).width + 8
+      if (editableSet && editable(dims[di]!)) this.dimHits.push({ dims, i: di, x0: x - w / 2, y0: y - 9, x1: x + w / 2, y1: y + 9 })
       ctx.globalAlpha = 0.92; ctx.fillStyle = bg; ctx.fillRect(x - w / 2, y - 9, w, 18); ctx.globalAlpha = 1
       ctx.fillStyle = '#000'; ctx.fillText(text, x, y)      // numbers in black, lines in grey
     }
     const arrow = (x: number, y: number, dx: number, dy: number) => {
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - dx * 7 + dy * 3, y - dy * 7 - dx * 3); ctx.lineTo(x - dx * 7 - dy * 3, y - dy * 7 + dx * 3); ctx.closePath(); ctx.fill()
     }
-    for (const d of dims) {
+    for (; di < dims.length; di++) {
+      const d = dims[di]!
       if (d.t === 'lin') {
         const A = this.w2s(d.a), B = this.w2s(d.b), len = Math.hypot(B.x - A.x, B.y - A.y)
         if (len < 6) continue
@@ -235,6 +242,41 @@ export class Editor {
     }
     ctx.restore()
   }
+  private dimAt(e: MouseEvent) {
+    const r = this.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top
+    return this.dimHits.find(h => x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) ?? null
+  }
+
+  /** A field over the quote's label: Enter reshapes the selection to the typed value (a radius also takes Ø/D + diameter), Esc or clicking away cancels. */
+  private editQuote(h: { dims: Dim[]; i: number; x0: number; y0: number; x1: number; y1: number }) {
+    this.qedit?.remove()
+    const d = h.dims[h.i]!, z = +getComputedStyle(document.documentElement).getPropertyValue('--uiz') || 1
+    const host = document.createElement('div'); host.className = 'entry'
+    const wrap = document.createElement('div'); wrap.className = 'ef lock'
+    const lab = document.createElement('span'); lab.textContent = d.t === 'rad' ? 'R' : ''
+    const input = document.createElement('input'); input.type = 'text'; input.inputMode = 'decimal'; input.autocomplete = 'off'; input.spellcheck = false
+    input.value = fmtDim(dimValue(d)); input.setAttribute('aria-label', 'Quota')
+    const unit = document.createElement('span'); unit.textContent = 'mm'
+    wrap.append(lab, input, unit); host.append(wrap); this.cv.parentElement!.append(host)
+    wrap.style.left = `${Math.round(h.x0 / z)}px`; wrap.style.top = `${Math.round(h.y0 / z)}px`
+    this.qedit = host
+    const close = () => { if (this.qedit === host) { this.qedit = null; host.remove(); this.cv.focus?.() } }
+    input.addEventListener('keydown', e => {
+      e.stopPropagation()
+      if (e.key === 'Escape') { e.preventDefault(); close() }
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      const t = input.value.trim().replace(',', '.'), dia = d.t === 'rad' && /^[øØdD]/.test(t), v = parseFloat(t.replace(/^[øØdDrR]\s*/, '')) / (dia ? 2 : 1)
+      const ids = this.doc.selection, r = editDim(h.dims, h.i, v, this.doc.selected)
+      if (!r) { this.onStatus('Quota: valore non valido'); input.select(); return }
+      this.doc.checkpoint(); this.apply(r.shapes)
+      if (this.created?.dims === h.dims) this.setCreated(r.shapes.filter(s => ids.includes(s.id)), r.dims)
+      close(); this.render()
+    })
+    input.addEventListener('blur', () => setTimeout(close))
+    input.focus({ preventScroll: true }); input.select()
+  }
+
   /** Ask the user to click a point (object snaps on); Esc cancels. */
   pickPoint(msg: string, cb: (p: Pt) => void) {
     this.setTool('select'); this.pick = cb; this.cv.style.cursor = 'crosshair'; this.onStatus(msg)
@@ -670,6 +712,7 @@ export class Editor {
         }
       }
     }
+    if (this.tool === 'select' && this.dimAt(e)) return      // a quote's label: keep the selection, a double click edits it
     const hit = this.hitShape(raw)
     if (hit) {
       if (e.shiftKey) {
@@ -799,6 +842,8 @@ export class Editor {
         }
       }
     } else if (this.tool === 'select') {
+      const q = this.dimAt(e)
+      if (q) return this.editQuote(q)
       const hit = this.hitShape(raw)
       if (hit) { this.doc.selection = [hit.id]; this.setTool('node') }
     }
@@ -954,7 +999,7 @@ export class Editor {
     for (const s of this.doc.shapes) {
       path(s.pts, s.closed); ctx.lineWidth = selSet.has(s.id) ? 2 : 1.2; ctx.strokeStyle = selSet.has(s.id) ? sel_ : (s.color ?? fg); ctx.stroke()
     }
-    if (this.sim && this.showPaths) this.drawSim(this.sim.s, this.sim.time, cut)
+    if (this.sim && this.showPaths) this.drawSim(this.sim.s, this.sim.time)
     // toolpaths: cutting moves solid, selected ones heavier with their rapid moves dotted
     for (const tp of this.showPaths ? this.pathProvider() : []) {
       ctx.strokeStyle = tp.selected ? this.css('--hl') : cut; ctx.lineWidth = tp.selected ? 2.2 : 1; ctx.beginPath(); let pen = false
@@ -1065,7 +1110,8 @@ export class Editor {
       if (g.axis === 'h') { ctx.moveTo(0, o.y + 0.5); ctx.lineTo(r.width, o.y + 0.5) } else { ctx.moveTo(o.x + 0.5, 0); ctx.lineTo(o.x + 0.5, r.height) }
       ctx.stroke(); ctx.restore()
     }
-    this.drawDims(this.liveDims())
+    const ld = this.liveDims()
+    this.drawDims(ld, this.tool === 'select' && !this.preview.length && !this.drawState() && ld.length > 0 && ld !== this.previewDims)
     if (this.marker) {
       const s = this.w2s(this.marker.p)
       ctx.strokeStyle = this.marker.kind === 'grid' ? this.css('--shadow') : guide; ctx.lineWidth = 1.5
@@ -1082,24 +1128,11 @@ export class Editor {
     this.onCoords({ x: this.cursor.x, y: this.cursor.y, size: this.sizeInfo() })
     this.updateEntry()
   }
-  /** mm rulers along the top and left edges, with a marker line at the cursor (as in ArtCAM's 2D view). */
-  /** Material removed so far: every move below the surface (z < 0) stroked as wide as the tool; then the tool itself. */
-  private drawSim(s: Sim, time: number, color: string) {
+  /** The tool at the current time, as in ArtCAM's 2D view: no swept area (that is the 3D view's job), just a circle as wide as the cutter — filled while it cuts — with a cross. */
+  private drawSim(s: Sim, time: number) {
     const at = toolAt(s, time); if (!at) return
     const ctx = this.ctx
-    ctx.save(); ctx.globalAlpha = 0.3; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
-    for (let k = 0; k <= at.k; k++) {
-      const p = s.paths[k]!, m = p.moves, n = k < at.k ? m.length - 1 : at.i
-      ctx.lineWidth = Math.max(1, p.diameter * this.scale); ctx.beginPath(); let pen = false
-      for (let i = 1; i <= n; i++) {
-        const a = m[i - 1]!, b = k === at.k && i === at.i ? at.pos : m[i]!
-        if (Math.min(a.z, b.z) >= 0) { pen = false; continue }
-        const q = this.w2s(b)
-        if (!pen) { const o = this.w2s(a); ctx.moveTo(o.x, o.y); pen = true }
-        ctx.lineTo(q.x + 0.01, q.y)   // a zero-length segment (a plunge) still draws a round dot
-      }
-      ctx.stroke()
-    }
+    ctx.save()
     const p = this.w2s(at.pos), r = Math.max(3, s.paths[at.k]!.diameter * this.scale / 2)
     ctx.globalAlpha = 1; ctx.lineWidth = 1.5; ctx.strokeStyle = this.css('--fg'); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
     if (at.pos.z < 0) { ctx.fillStyle = this.css('--hl'); ctx.globalAlpha = 0.6; ctx.fill(); ctx.globalAlpha = 1 }
@@ -1107,6 +1140,7 @@ export class Editor {
     ctx.restore()
   }
 
+  /** mm rulers along the top and left edges, with a marker line at the cursor (as in ArtCAM's 2D view). */
   private drawRulers(w: number, h: number) {
     const ctx = this.ctx, T = RULER_PX, face = this.css('--ruler'), ink = this.css('--fg'), edge = this.css('--shadow')
     ctx.save()
