@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.5] - 2026-12-14
+
+### Changed
+- **Name in the logo** (`docs/logo.svg`, `ui/shell`): *Art* — the artistic side — in an italic serif, brick red; *Forge* — the technical side — in a bold sans, navy; in the README wordmark and beside the project name.
+- **Docs/Test**: `ui/shell` doc updated; `VERSION`, `package.json`, README badge set to 0.17.5.
+
 ## [0.17.4] - 2026-12-14
 
 ### Added

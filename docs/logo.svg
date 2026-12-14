@@ -17,6 +17,6 @@
   <polygon points="28.2,33 35.8,33 36.7,36 27.3,36" fill="#8a5a2b"/>
   <polygon points="27.3,36 36.7,36 37.5,39 26.5,39" fill="#f6e1ba"/>
   </svg>
-  <text x="80" y="44" font-family="Tahoma, Verdana, 'Segoe UI', sans-serif" font-size="34" font-weight="700" fill="#0a246a">Art<tspan fill="#a83838">Forge</tspan></text>
+  <text x="80" y="45" font-size="36"><tspan font-family="Georgia, 'Times New Roman', serif" font-style="italic" fill="#a83838">Art</tspan><tspan dx="2" font-family="Tahoma, Verdana, 'Segoe UI', sans-serif" font-weight="700" fill="#0a246a">Forge</tspan></text>
   <text x="82" y="62" font-family="Tahoma, Verdana, 'Segoe UI', sans-serif" font-size="12.5" fill="#555" letter-spacing=".6">2D CAM FOR CNC ROUTERS</text>
 </svg>
