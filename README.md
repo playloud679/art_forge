@@ -8,6 +8,8 @@ A free 2D CAM for CNC routers in the browser: 2D vectors and milling toolpaths, 
 
 **Try it:** https://playloud679.github.io/art_forge/ — a desktop browser is recommended (built from `main` by `.github/workflows/pages.yml` at every push; tests must pass).
 
+**Manual:** [`docs/MANUAL.md`](docs/MANUAL.md), from the first job to G-code and machine zero.
+
 ![A rectangle cut with an outside profile: toolpath list, G-code and the 3D simulation](docs/screenshot.png)
 
 ## ArtCAM compatibility
@@ -40,6 +42,7 @@ const nc = artforge.gcode('gcode_mm')
 - `src/core/` — geometry, toolpath generation, post-processing, project file (pure, unit-tested)
 - `src/ui/` — canvas editor and panels
 - `src/postp/` — post-processors in ArtCAM `.con` format written for ArtForge (G-code mm/inch, GRBL, Mach3/LinuxCNC, HPGL), bundled into the page. Your machine's own `.con` files (e.g. from an ArtCAM install) can be imported in *Toolpaths → G-code → Import .con…* or with `artforge.addPost()`; they are kept in the browser.
+- `docs/MANUAL.md` — user manual
 - `docs/INDEX.md` — module map; read before the source
 
 ## Project status
