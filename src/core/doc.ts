@@ -1,11 +1,15 @@
 // Docs: docs/modules/core/doc.md
-import { clone, newId } from './ops'
+import { assertFinite, clone, newId } from './ops'
 import { DEFAULT_T, FILE_FORMAT, parseProject, serialize, type ProjectFile } from './file'
 import type { Page, Shape, ToolpathDef } from './types'
 export type { Page }
 
 
-/** Document state with snapshot-based undo/redo. Selection keeps click order (the last one is the alignment reference). */
+/**
+ * Document state with snapshot-based undo/redo. Selection keeps click order (the last one is the alignment reference).
+ * Every way in (`add`, `replaceSelected`, `addToolpath`, `replaceToolpath`, `load`) refuses points that are not finite
+ * numbers (`ops.assertFinite`) before changing anything.
+ */
 export class Doc {
   shapes: Shape[] = []
   selection: number[] = []
@@ -30,6 +34,7 @@ export class Doc {
   /** Replace everything with the content of a project file; undo history starts over. */
   loadFileText(text: string) { this.load(parseProject(text)) }
   load(p: ProjectFile) {
+    assertFinite([...p.shapes, ...p.toolpaths.flatMap(t => t.source)])
     this.shapes = p.shapes; this.toolpaths = p.toolpaths; this.page = p.page; this.color = p.color
     this.selection = []; this.tpSel = []; this.undoStack = []; this.redoStack = []
     this.markSaved(); this.emit()
@@ -53,8 +58,8 @@ export class Doc {
   redo() { const j = this.redoStack.pop(); if (!j) return; this.undoStack.push(this.snap()); this.restore(j); this.emit() }
 
   get selectedPaths(): ToolpathDef[] { return this.tpSel.map(id => this.toolpaths.find(t => t.id === id)).filter((t): t is ToolpathDef => !!t) }
-  addToolpath(t: ToolpathDef) { this.toolpaths.push(t); this.tpSel = [t.id] }
-  replaceToolpath(t: ToolpathDef) { this.toolpaths = this.toolpaths.map(x => (x.id === t.id ? t : x)) }
+  addToolpath(t: ToolpathDef) { assertFinite(t.source); this.toolpaths.push(t); this.tpSel = [t.id] }
+  replaceToolpath(t: ToolpathDef) { assertFinite(t.source); this.toolpaths = this.toolpaths.map(x => (x.id === t.id ? t : x)) }
   removeToolpaths(ids: number[]) { const set = new Set(ids); this.toolpaths = this.toolpaths.filter(t => !set.has(t.id)); this.tpSel = this.tpSel.filter(i => !set.has(i)) }
   /** Move one toolpath up (-1) or down (+1) in the list; the order is the machining order. */
   moveToolpath(id: number, dir: -1 | 1) {
@@ -67,6 +72,7 @@ export class Doc {
 
   /** Replace the selected shapes (by id) with `next`; extra ids are appended, missing ones are removed. */
   replaceSelected(next: Shape[]) {
+    assertFinite(next)
     const ids = new Set(this.selection)
     const at = this.shapes.findIndex(s => ids.has(s.id))
     const kept = this.shapes.filter(s => !ids.has(s.id))
@@ -74,7 +80,7 @@ export class Doc {
     this.shapes = kept
     this.selection = next.map(s => s.id)
   }
-  add(ss: Shape[], select = true) { if (this.color) for (const s of ss) s.color ??= this.color; this.shapes.push(...ss); if (select) this.selection = ss.map(s => s.id) }
+  add(ss: Shape[], select = true) { assertFinite(ss); if (this.color) for (const s of ss) s.color ??= this.color; this.shapes.push(...ss); if (select) this.selection = ss.map(s => s.id) }
   remove(ids: number[]) { const set = new Set(ids); this.shapes = this.shapes.filter(s => !set.has(s.id)); this.selection = this.selection.filter(i => !set.has(i)) }
   /**
    * Internal clipboard: deep copies, kept outside the undo history and the file. After a copy each paste lands one

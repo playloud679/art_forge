@@ -1,6 +1,8 @@
 import { describe, expect, it, test } from 'vitest'
-import { align, bboxOf, centerOf, polarSeries, booleanOp, crossingsNear, distribute, join, mk, move, polarArray, rectShape, rotate, scale, offsetShape, segIntersect } from '../src/core/ops'
+import { align, assertFinite, bboxOf, centerOf, polarSeries, booleanOp, crossingsNear, distribute, join, mk, move, polarArray, rectShape, rotate, scale, offsetShape, segIntersect } from '../src/core/ops'
 import { Doc } from '../src/core/doc'
+import { circle, rectangle } from '../src/core/create'
+import { makeToolpath } from '../src/core/toolpaths'
 import type { Shape } from '../src/core/types'
 
 const r = (x: number, y: number, w: number, h: number) => rectShape({ x, y }, { x: x + w, y: y + h })
@@ -122,4 +124,23 @@ describe('polarSeries', () => {
     const t = bboxOf([turned!])!
     expect(t.x1 - t.x0).toBeCloseTo(4)
   })
+})
+
+test('NaN or infinite points never become a shape or enter the document', () => {
+  expect(() => mk([{ x: 0, y: 0 }, { x: NaN, y: 1 }], false)).toThrow(/invalid geometry: vector \d+ has a point that is not a finite number \(x NaN, y 1\)/)
+  expect(() => circle({ x: NaN, y: 50 }, 15)).toThrow(/invalid geometry/)
+  expect(() => rectangle({ x: 0, y: 0, w: Infinity, h: 5 })).toThrow(/x Infinity/)
+  const doc = new Doc(), ok = rectShape({ x: 0, y: 0 }, { x: 10, y: 10 })
+  const bad: Shape = { id: 77, closed: true, pts: [{ x: 0, y: 0 }, { x: 1, y: -Infinity }, { x: 2, y: 0 }] }
+  doc.add([ok])
+  expect(() => doc.add([bad])).toThrow('invalid geometry: vector 77 has a point that is not a finite number (x 1, y -Infinity)')
+  doc.selection = [ok.id]
+  expect(() => doc.replaceSelected([bad])).toThrow(/vector 77/)
+  const tp = makeToolpath([bad], { kind: 'profile-on', tool: { name: 'T', diameter: 3, spindle: 1, feed: 1, plunge: 1 }, depth: 1, passDepth: 1, safeZ: 5, stepover: 0.4 })
+  expect(() => doc.addToolpath(tp)).toThrow(/vector 77/)
+  expect(() => doc.load({ format: 'art_forge', version: 1, savedAt: '', page: doc.page, color: '', shapes: [bad], toolpaths: [] })).toThrow(/vector 77/)
+  expect(doc.shapes.map(s => s.id)).toEqual([ok.id])                       // nothing changed
+  expect(doc.selection).toEqual([ok.id])
+  expect(doc.toolpaths).toEqual([])
+  expect(assertFinite([ok])).toEqual([ok])
 })

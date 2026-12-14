@@ -14,7 +14,17 @@ export const newId = () => uid++
 export const reserveIds = (max: number) => { if (max >= uid) uid = Math.floor(max) + 1 }
 
 export const clone = (s: Shape, id = s.id): Shape => ({ ...s, id, pts: s.pts.map(p => ({ ...p })) })
-export const mk = (pts: Poly, closed: boolean): Shape => ({ id: newId(), pts, closed })
+/**
+ * Throws when a point of the shapes is not a finite number (NaN, ±Infinity): such geometry never becomes a shape or enters
+ * the document (`mk`, and `core/doc` on every add). Returns the shapes.
+ */
+export function assertFinite<T extends { id?: number; pts: Poly }>(ss: T[]): T[] {
+  for (const s of ss) for (const p of s.pts) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new Error(`invalid geometry: ${s.id === undefined ? 'a vector' : `vector ${s.id}`} has a point that is not a finite number (x ${p.x}, y ${p.y})`)
+  }
+  return ss
+}
+export const mk = (pts: Poly, closed: boolean): Shape => assertFinite([{ id: newId(), pts, closed }])[0]!
 
 export function bboxOfPts(pts: Poly): BBox {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity

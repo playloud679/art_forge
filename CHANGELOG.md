@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-15
+
+### Fixed
+
+- Invalid geometry can no longer enter the document by any way, not only through the scripting API: the core refuses a point that is NaN or infinite when a shape is made (`ops.mk`, used by every drawing primitive) and whenever the document takes vectors or toolpaths (`Doc.add`, `replaceSelected`, `addToolpath`, `replaceToolpath`, `load`), before changing anything. Project files already dropped such points when read.
+
 ## [0.25.0] - 2026-12-15
 
 ### Changed — breaking
