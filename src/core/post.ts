@@ -45,8 +45,15 @@ export function parseCon(text: string): PostConfig {
   return cfg
 }
 
-/** `pause`: change tools by hand — stop and wait for the operator at every tool change, even when the post has a TOOLCHANGE block. */
-export interface PostJob { fileName: string; xSize: number; ySize: number; zMaterial: number; safeZ: number; pause?: boolean }
+/**
+ * `pause`: change tools by hand — stop and wait for the operator at every tool change, even when the post has a TOOLCHANGE block.
+ * `dwell`: seconds to wait after the spindle starts (default DEFAULT_DWELL; 0 = no wait). Posts write it with `G4[DWELL]`
+ * (`[DWELL]` = `P<seconds>`; a line using it is left out when the dwell is 0).
+ */
+export interface PostJob { fileName: string; xSize: number; ySize: number; zMaterial: number; safeZ: number; pause?: boolean; dwell?: number }
+
+/** Seconds the spindle gets to reach its speed before the first cut and after every tool change. */
+export const DEFAULT_DWELL = 3
 
 /** True when the text is a usable post-processor: it says how to write at least a rapid or a feed move. */
 export const isPost = (cfg: PostConfig) => !!(cfg.moves['RAPID_RATE_MOVE'] || cfg.moves['FEED_RATE_MOVE'])
@@ -96,7 +103,8 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
     if (usedN) lineNo += cfg.lineInc
     return codes(withNo).replace(/ {2,}/g, ' ').trimEnd()
   }
-  const emit = (tpl: string, vars: Record<string, number | string>) => out.push(expand(tpl, vars))
+  const dwell = Math.max(0, job.dwell ?? DEFAULT_DWELL)
+  const emit = (tpl: string, vars: Record<string, number | string>) => { if (dwell > 0 || !tpl.includes('[DWELL]')) out.push(expand(tpl, vars)) }
 
   const first = paths[0]
   const home = first?.moves[0]
@@ -104,7 +112,7 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
     S: tp.tool.spindle, F: tp.tool.feed * k, FP: tp.tool.plunge * k, FC: tp.tool.feed * k, T: tp.tool.number ?? 1,
     TOOLDESC: plain(`${tp.tool.name} D${tp.tool.diameter}`), TOOLPATHNAME: tp.name, FILENAME: job.fileName,
     XSIZE: job.xSize * k, YSIZE: job.ySize * k, ZMATERIAL: job.zMaterial * k, SZ: job.safeZ * k,
-    XH: (home?.x ?? 0) * k, YH: (home?.y ?? 0) * k, ZH: job.safeZ * k,
+    XH: (home?.x ?? 0) * k, YH: (home?.y ?? 0) * k, ZH: job.safeZ * k, DWELL: `P${+dwell.toFixed(2)}`,
   })
 
   // Manual tool change: with `job.pause`, or when the post has no TOOLCHANGE block (otherwise the change would be silently
@@ -132,7 +140,7 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
         raw(`(TOOL CHANGE: FIT ${toolLabel(tp)} - ZERO Z - RESUME)`)
         raw('M0')
         raw(`S${Math.round(tp.tool.spindle)}M3`)
-        raw('G4P3')
+        if (dwell > 0) raw(`G4P${+dwell.toFixed(2)}`)
       } else for (const l of cfg.lists['TOOLCHANGE'] ?? []) emit(l, vars)
     }
     let afterRapid = true

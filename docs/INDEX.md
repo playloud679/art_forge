@@ -15,7 +15,7 @@ Source-to-doc map (GOLDEN_STD §0). Read the module doc before the source.
 | toolpath | `toolpath.ts`, `toolpaths.ts` | [core/toolpath](modules/core/toolpath.md) | `core`, `faces`, `toolpaths`, `tabs`, `cutting`, `vcarve`, `optimize` |
 | sim | `sim.ts` | [core/sim](modules/core/sim.md) | `sim` |
 | stock | `stock.ts` | [core/stock](modules/core/stock.md) | `stock`, `vcarve` |
-| post | `post.ts`, `../postp/*.con` (own posts) | [core/post](modules/core/post.md) | `core`, `toolpaths` |
+| post | `post.ts`, `../postp/*.con` (own posts) | [core/post](modules/core/post.md) | `core`, `toolpaths`, `gcode` |
 | file | `file.ts` | [core/file](modules/core/file.md) | `file` |
 | doc | `doc.ts` | [core/doc](modules/core/doc.md) | `file`, `ops`, `toolpaths` |
 | dxf | `dxf.ts` | [core/dxf](modules/core/dxf.md) | — |

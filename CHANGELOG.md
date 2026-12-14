@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-14
+
+### Added
+
+- G-code: the program waits for the spindle to reach its speed after every M3 (start and tool changes): `G4 P<seconds>`, default 3 s, set in *G-code → Spin-up (s)* (remembered with the machine) or `artforge.gcode(post, ids, { dwell })`; 0 = no wait. Bundled posts use the new `[DWELL]` variable; imported ArtCAM posts are unchanged. `G4 P` is in seconds on GRBL and LinuxCNC, and on Mach3 unless it is set to read G04 in milliseconds.
+
 ## [0.18.1] - 2026-12-14
 
 ### Changed

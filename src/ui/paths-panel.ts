@@ -1,10 +1,10 @@
 // Docs: docs/modules/ui/paths-panel.md
 import type { Doc } from '../core/doc'
-import { parseCon, runPost, toolChanges } from '../core/post'
+import { DEFAULT_DWELL, isGcode, parseCon, runPost, toolChanges } from '../core/post'
 import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, originOf, pathLengths, toRuntime } from '../core/toolpaths'
 import { icon } from './icons'
 import { DEFAULT_POST, addPost, isUserPost, postNames, postTexts, postsChanged, removePost } from './posts'
-import { mountToolLibrary } from './tool-library'
+import { loadMachine, mountToolLibrary, saveMachine } from './tool-library'
 import { feedUnit } from './units'
 import { REACH, fluteLength, type CutData } from '../core/tools'
 import { computeFaces, defaultAreas } from '../core/faces'
@@ -44,6 +44,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     const mine = isUserPost(sel.value)
     del.disabled = !mine
     del.title = mine ? `Remove ${sel.value} from this browser` : 'Only imported post-processors (★) can be removed'
+    $('tpmach').hidden = !isGcode(parseCon(postTexts[sel.value] ?? ''))   // spin-up wait: G-code posts only (not HPGL)
   }
   const fillPosts = (pick = sel.value || DEFAULT_POST) => {
     sel.replaceChildren(...postNames().map(n => { const o = document.createElement('option'); o.value = n; o.textContent = (isUserPost(n) ? '★ ' : '') + n.replace(/\.con$/i, ''); return o }))
@@ -338,8 +339,8 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     const cfg = parseCon(postTexts[sel.value] ?? '')
     ext = cfg.extension || 'nc'
     const rt = toRuntime(defs, originOf(doc.page))
-    const pause = $<HTMLInputElement>('tppause').checked
-    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs, doc.page), pause })
+    const pause = $<HTMLInputElement>('tppause').checked, m = loadMachine()
+    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs, doc.page), pause, dwell: m.dwell ?? DEFAULT_DWELL })
     $<HTMLTextAreaElement>('out').value = gcode
     const nt = new Set(rt.map(t => t.tool.number)).size, tc = toolChanges(cfg, rt, pause)
     const tcText = !tc.changes ? '' : tc.pauses ? ` · ${tc.pauses} ${tc.pauses === 1 ? 'pause' : 'pauses'} for tool change (M0)`
@@ -416,6 +417,14 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   $('tpdown').addEventListener('click', () => shift(1))
   $('tpdl').addEventListener('click', generateCode)
   $('tppause').addEventListener('change', () => { if (gcode) generateCode() })
+  // machine settings of the G-code (remembered with the machine profile, in this browser)
+  const dwellIn = $<HTMLInputElement>('tpdwell')
+  dwellIn.value = String(loadMachine().dwell ?? DEFAULT_DWELL)
+  dwellIn.addEventListener('change', () => {
+    const v = parseFloat(dwellIn.value), m = loadMachine()
+    if (v >= 0) saveMachine({ ...m, dwell: v }); else dwellIn.value = String(m.dwell ?? DEFAULT_DWELL)
+    if (gcode) generateCode()
+  })
   $('dl').addEventListener('click', () => {
     if (!gcode) generateCode()
     if (!gcode) return

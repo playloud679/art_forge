@@ -10,21 +10,27 @@ import { feedUnit } from './units'
 const MACHINE_KEY = 'artforge.machine'
 const fmt = (n: number) => n.toLocaleString('en-GB')
 
+/** The machine profile: the user's, not the project's, so it is remembered in this browser (`artforge.machine`). */
+export function loadMachine(): Machine {
+  try { return { ...DEFAULT_MACHINE, ...JSON.parse(localStorage.getItem(MACHINE_KEY) ?? '{}') } } catch { return { ...DEFAULT_MACHINE } }
+}
+export function saveMachine(m: Machine) { try { localStorage.setItem(MACHINE_KEY, JSON.stringify(m)) } catch { /* not remembered */ } }
+
 export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void, current: () => { name: string; shape?: ToolShape; depth: number }) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
   const box = $('tlib'), list = $('tllist'), mat = $<HTMLSelectElement>('tlmat'), shapes = $('tlshape')
   let shape: ToolShape = 'flat'
 
   // the machine's limits are the user's, not the project's: remembered in this browser
-  let machine: Machine = { ...DEFAULT_MACHINE }
-  try { machine = { ...machine, ...JSON.parse(localStorage.getItem(MACHINE_KEY) ?? '{}') } } catch { /* not available */ }
+  let machine = loadMachine()
   const mIds: [keyof Machine, string][] = [['rpmMin', 'mrmin'], ['rpmMax', 'mrmax'], ['feedMax', 'mfmax']]
   for (const [k, id] of mIds) {
     const el = $<HTMLInputElement>(id); el.value = String(machine[k])
     el.addEventListener('change', () => {
+      machine = loadMachine()                                   // the G-code panel may have changed other fields
       const v = parseFloat(el.value); if (v > 0) machine[k] = v; else el.value = String(machine[k])
       if (machine.rpmMin > machine.rpmMax) [machine.rpmMin, machine.rpmMax] = [machine.rpmMax, machine.rpmMin]
-      try { localStorage.setItem(MACHINE_KEY, JSON.stringify(machine)) } catch { /* not remembered */ }
+      saveMachine(machine)
       render()
     })
   }

@@ -2,6 +2,8 @@
 ; Written for ArtForge (MIT licence). ArtCAM .con syntax: FORMAT = [name|mode|prefix|int.dec|scale],
 ; mode # prints only when the value changes, @ always; [N] line number; [13][10] = CR LF.
 ; Moves used: RAPID_RATE_MOVE, FIRST_FEED_RATE_MOVE (first feed after a rapid or plunge), FEED_RATE_MOVE, PLUNGE_RATE_MOVE.
+; G4[DWELL]: wait after M3, P in seconds: LinuxCNC always; Mach3 too unless its General Config option to read G04 in milliseconds
+; is on (then the wait is only a few ms: turn it off). Mach4: check the unit of G4 P in its configuration.
 ;
 DESCRIPTION = "Mach3 / LinuxCNC with M6 (mm) (*.tap)"
 FILE_EXTENSION = "tap"
@@ -24,6 +26,7 @@ START = "[N]([TOOLDESC])"
 START = "[N][T]M6"
 START = "[N]G0[ZH]"
 START = "[N]G0[XH][YH][S]M3"
+START = "[N]G4[DWELL]"
 RAPID_RATE_MOVE      = "[N]G0[X][Y][Z]"
 PLUNGE_RATE_MOVE     = "[N]G1[X][Y][Z][F]"
 FIRST_FEED_RATE_MOVE = "[N]G1[X][Y][Z][F]"
@@ -33,6 +36,7 @@ TOOLCHANGE = "[N]M5"
 TOOLCHANGE = "[N]([TOOLDESC])"
 TOOLCHANGE = "[N][T]M6"
 TOOLCHANGE = "[N][S]M3"
+TOOLCHANGE = "[N]G4[DWELL]"
 END = "[N]G0[ZH]"
 END = "[N]M5"
 END = "[N]G0[XH][YH]"

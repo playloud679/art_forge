@@ -2,6 +2,7 @@
 ; Written for ArtForge (MIT licence). ArtCAM .con syntax: FORMAT = [name|mode|prefix|int.dec|scale],
 ; mode # prints only when the value changes, @ always; [N] line number; [13][10] = CR LF.
 ; Moves used: RAPID_RATE_MOVE, FIRST_FEED_RATE_MOVE (first feed after a rapid or plunge), FEED_RATE_MOVE, PLUNGE_RATE_MOVE.
+; G4[DWELL]: wait after M3; GRBL reads G4 P in seconds.
 ;
 DESCRIPTION = "GRBL (mm) (*.nc)"
 FILE_EXTENSION = "nc"
@@ -18,7 +19,7 @@ FORMAT = [ZH|@|Z|1.3]
 START = "G21G90G17G94"
 START = "G0[ZH]"
 START = "[S]M3"
-START = "G4P3"
+START = "G4[DWELL]"
 START = "G0[XH][YH]"
 RAPID_RATE_MOVE      = "G0[X][Y][Z]"
 PLUNGE_RATE_MOVE     = "G1[X][Y][Z][F]"

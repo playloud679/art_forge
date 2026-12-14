@@ -5,13 +5,14 @@ import type { Doc } from '../core/doc'
 import { arcFitted, circle, ellipse, offsetVectors, polygon, polylineShape, rectangle, star, type OffsetCorner, type OffsetDir } from '../core/create'
 import { parseDxf } from '../core/dxf'
 import { bboxOf, booleanOp, centerOf, move, newId, rotate, type BoolOp } from '../core/ops'
-import { parseCon, runPost } from '../core/post'
+import { DEFAULT_DWELL, parseCon, runPost } from '../core/post'
 import { simulate } from '../core/sim'
 import { parseSvg } from '../core/svg'
 import { jobOf, makeToolpath, movesOf, originOf, pathLengths, sortOps, toRuntime } from '../core/toolpaths'
 import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById } from '../core/tools'
 import type { OpParams, Page, Pt, Shape, Tool, ToolpathDef } from '../core/types'
 import { simPaths } from './paths-panel'
+import { loadMachine } from './tool-library'
 import { DEFAULT_POST, addPost, postNames, postTexts, removePost } from './posts'
 import { version } from '../../package.json'
 
@@ -134,12 +135,12 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     /**
      * G-code of the given toolpaths (default all, in list order) through a post-processor (name from posts()), chained in
      * one program. `pause`: stop for a manual tool change (M5, M0, M3) at every change of tool; G-code posts without a
-     * tool-change block always do.
+     * tool-change block always do. `dwell`: seconds to wait after the spindle starts (default: the machine profile's, 3 s).
      */
-    gcode(post?: string, ids?: number[], opts: { pause?: boolean } = {}) {
+    gcode(post?: string, ids?: number[], opts: { pause?: boolean; dwell?: number } = {}) {
       const defs = ids ? doc.toolpaths.filter(t => ids.includes(t.id)) : doc.toolpaths
       if (!defs.length) fail('no toolpaths')
-      return runPost(parseCon(postTexts[findPost(post)]!), toRuntime(defs, originOf(doc.page)), { fileName: 'job', ...jobOf(defs, doc.page), pause: !!opts.pause })
+      return runPost(parseCon(postTexts[findPost(post)]!), toRuntime(defs, originOf(doc.page)), { fileName: 'job', ...jobOf(defs, doc.page), pause: !!opts.pause, dwell: opts.dwell ?? loadMachine().dwell ?? DEFAULT_DWELL })
     },
     /** The project as .afg text, and back. */
     save: () => doc.toFileText(),

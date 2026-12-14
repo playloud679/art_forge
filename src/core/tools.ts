@@ -62,8 +62,8 @@ export function fluteLength(t: Pick<Tool, 'diameter'> & Partial<Pick<Tool, 'shap
   return Math.min(30, Math.max(4, 3 * D))
 }
 
-/** What the spindle and the machine allow. */
-export interface Machine { rpmMin: number; rpmMax: number; feedMax: number }
+/** What the spindle and the machine allow; `dwell`: seconds to wait after the spindle starts (G-code, see core/post). */
+export interface Machine { rpmMin: number; rpmMax: number; feedMax: number; dwell?: number }
 export const DEFAULT_MACHINE: Machine = { rpmMin: 8000, rpmMax: 24000, feedMax: 6000 }
 
 /** `deflection`: estimated sideways bend of the tool in mm; `limited`: depth or feed were reduced to keep it small; `xyStep`: advance per loop (mm) of the 'xy' (trochoidal) strategy, cutting with the whole flute length (0 for V bits and drills). */

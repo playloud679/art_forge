@@ -2,6 +2,7 @@
 ; Written for ArtForge (MIT licence). ArtCAM .con syntax: FORMAT = [name|mode|prefix|int.dec|scale],
 ; mode # prints only when the value changes, @ always; [N] line number; [13][10] = CR LF.
 ; Moves used: RAPID_RATE_MOVE, FIRST_FEED_RATE_MOVE (first feed after a rapid or plunge), FEED_RATE_MOVE, PLUNGE_RATE_MOVE.
+; G4[DWELL]: wait after M3, P in seconds (as GRBL, LinuxCNC and Mach3 by default; Fanuc-style controls read P as ms: then the wait is too short, never too long).
 ;
 DESCRIPTION = "G-code (inch) (*.tap)"
 FILE_EXTENSION = "tap"
@@ -18,6 +19,7 @@ FORMAT = [ZH|@|Z|1.4]
 START = "G20G90G17"
 START = "G0[ZH]"
 START = "G0[XH][YH][S]M3"
+START = "G4[DWELL]"
 RAPID_RATE_MOVE      = "G0[X][Y][Z]"
 PLUNGE_RATE_MOVE     = "G1[X][Y][Z][F]"
 FIRST_FEED_RATE_MOVE = "G1[X][Y][Z][F]"

@@ -119,6 +119,7 @@ While drawing you can type the values: Tab moves between fields, Enter confirms,
 | `hpgl` | Plotters |
 
 - **Import .con…** loads your machine's own ArtCAM post-processor files, for example from an old ArtCAM install. They are kept in the browser, marked ★, and *Remove* deletes them.
+- **Spin-up (s):** after the spindle starts (M3), at the beginning and after every tool change, the program waits this long (`G4 P`, in seconds) before cutting. Default 3 s, 0 = no wait; remembered in the browser. With Mach3, the option that reads G04 in milliseconds must be off.
 - **Tool change:** with posts without a tool-change block (or with *Pause at tool change* ticked), the program stops with `M5`, a comment naming the next tool, `M0`. Fit the tool, set Z zero again and resume.
 
 ## Files
