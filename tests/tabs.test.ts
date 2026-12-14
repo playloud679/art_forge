@@ -57,7 +57,7 @@ test('ramp: each pass descends along the contour from the previous level, then a
   const i = m.indexOf(plunges[0]!), r = m[i + 1]!
   expect(r).toEqual({ kind: 'feed', x: 20, y: 0, z: -3 })
   // the full lap ends back at the ramp end, so the ramped stretch is re-cut at depth
-  const lap = m.slice(i + 1, m.indexOf(plunges[1]!) - 2)                  // up to the vertical retract and the rapid to the start
+  const lap = m.slice(i + 1, m.indexOf(plunges[1]!) - 3)                  // up to the retract, the rapid to the start and the rapid down
   expect(lap[lap.length - 1]).toEqual({ kind: 'feed', x: 20, y: 0, z: -3 })
   expect(minZ(m)).toBeCloseTo(-6)
 })

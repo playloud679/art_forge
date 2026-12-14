@@ -7,8 +7,8 @@ import type { Move, OpParams, Shape } from '../src/core/types'
 
 const P = (kind: OpParams['kind'], d = 6, name = ''): OpParams => ({ kind, tool: { name, diameter: d, spindle: 12000, feed: 1000, plunge: 300 }, depth: 6, passDepth: 3, safeZ: 5, stepover: 0.4 })
 const sq = (x: number, y: number, s = 20) => rectShape({ x, y }, { x: x + s, y: y + s })
-/** Where each plunge from safe Z happens: one entry per contour pass. */
-const entries = (m: Move[]) => m.filter((v, i) => v.kind === 'plunge' && m[i - 1]?.kind === 'rapid' && m[i - 1]!.z === 5)
+/** Where each plunge after a rapid happens (from safe Z, or from just above the previous pass): one entry per contour pass. */
+const entries = (m: Move[]) => m.filter((v, i) => v.kind === 'plunge' && m[i - 1]?.kind === 'rapid')
 
 test('drilling visits the holes nearest first, from the origin', () => {
   const holes = [100, 10, 50].map(x => circle({ x, y: 10 }, 2))

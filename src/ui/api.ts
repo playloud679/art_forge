@@ -8,6 +8,7 @@ import { bboxOf, booleanOp, centerOf, move, newId, rotate, type BoolOp } from '.
 import { DEFAULT_DWELL, parseCon, runPost } from '../core/post'
 import { simulate } from '../core/sim'
 import { parseSvg } from '../core/svg'
+import { rampFor } from '../core/toolpath'
 import { jobOf, makeToolpath, movesOf, originOf, pathLengths, sortOps, toRuntime } from '../core/toolpaths'
 import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById } from '../core/tools'
 import type { OpParams, Page, Pt, Shape, Tool, ToolpathDef } from '../core/types'
@@ -114,6 +115,8 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
         ...(kind === 'vcarve' && rest.vAngle === undefined && t.angle ? { vAngle: t.angle } : {}),
         ...(rest.strategy === 'xy' && rest.xyStep === undefined && c.xyStep > 0 ? { xyStep: c.xyStep } : {}),
       }
+      // ramp entry on by default for profiles and pockets (ramp: 0 turns it off)
+      const ramp = rampFor(kind, p.passDepth, rest.ramp); if (ramp) p.ramp = ramp; else delete p.ramp
       const def = makeToolpath(src, p, name)
       if (!movesOf(def).length) fail('the toolpath is empty: open vectors, or the tool is too wide')
       commit(() => doc.addToolpath(def))

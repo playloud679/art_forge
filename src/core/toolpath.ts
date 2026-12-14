@@ -1,12 +1,23 @@
 // Docs: docs/modules/core/toolpath.md
 import ClipperLib from 'clipper-lib'
-import type { Move, OpParams, Poly, Pt, Shape, Toolpath } from './types'
+import type { Move, OpKind, OpParams, Poly, Pt, Shape, Toolpath } from './types'
 import { computeFaces, defaultAreas } from './faces'
 import { fluteLength } from './tools'
 
 const SCALE = 1000
-/** Peck drilling: the tool comes back down fast to this far (mm) above the bottom already drilled. */
+/** Peck drilling and later passes of a contour: the tool comes back down fast (rapid) to this far (mm) above the bottom already cut. */
 export const PECK_CLEAR = 0.5
+/** Default ramp length as a multiple of the depth per pass: a slope of about 6° (atan 1/10), gentle on light machines. */
+export const RAMP_PER_PASS = 10
+/**
+ * The ramp of a new toolpath: profiles and pockets get RAMP_PER_PASS × pass depth (mm) unless the user gives one; 0 means a
+ * vertical plunge (stored as absent, as in files made before 0.20.0); drilling and V-carving have none.
+ */
+export function rampFor(kind: OpKind, passDepth: number, ramp?: number): number | undefined {
+  if (kind === 'drill' || kind === 'vcarve') return undefined
+  const r = ramp ?? +(RAMP_PER_PASS * passDepth).toFixed(2)
+  return r > 0 ? r : undefined
+}
 export const toC = (p: Poly) => p.map(q => ({ X: Math.round(q.x * SCALE), Y: Math.round(q.y * SCALE) }))
 export const fromC = (p: { X: number; Y: number }[]): Poly => p.map(q => ({ x: q.X / SCALE, y: q.Y / SCALE }))
 
@@ -39,7 +50,8 @@ const NO_EXTRAS: RingOpts = { zTop: 0, ramp: 0, tabs: [], tabZ: 0 }
  * s ∈ [0, ramp], then runs a full lap s ∈ [ramp, ramp + L] (which re-cuts the ramped stretch at full depth). Inside a tab
  * interval Z is held at tabZ when the pass is deeper; the lift and the drop are vertical moves at the tab edges.
  * Without ramp and tabs the moves are: rapid over the start, plunge, one feed per vertex (back to the start if closed),
- * vertical retract to safeZ.
+ * vertical retract to safeZ. Below the first level (zTop < 0) the same contour was already cut down to zTop there (or to the
+ * tab top, at a tab), so the tool comes down in rapid to PECK_CLEAR above it and plunges only the rest.
  */
 function ringMoves(ring: Poly, z: number, p: OpParams, closed: boolean, o: RingOpts = NO_EXTRAS): Move[] {
   const P = closed ? [...ring, ring[0]!] : ring
@@ -74,7 +86,12 @@ function ringMoves(ring: Poly, z: number, p: OpParams, closed: boolean, o: RingO
   const pts = [...new Set(bp.filter(s => s > 1e-9 && s < end - 1e-9).map(s => +s.toFixed(9)))].sort((a, b) => a - b)
   pts.push(end)
   const first = P[0]!
-  const m: Move[] = [{ kind: 'rapid', x: first.x, y: first.y, z: p.safeZ }, { kind: 'plunge', x: first.x, y: first.y, z: zAt(0, 1) }]
+  const m: Move[] = [{ kind: 'rapid', x: first.x, y: first.y, z: p.safeZ }]
+  if (o.zTop < 0) {
+    const u = wrap(1e-9), cut = o.tabs.some(([a, b]) => u > a && u < b) ? Math.max(o.zTop, o.tabZ) : o.zTop
+    if (cut + PECK_CLEAR < p.safeZ) m.push({ kind: 'rapid', x: first.x, y: first.y, z: cut + PECK_CLEAR })
+  }
+  m.push({ kind: 'plunge', x: first.x, y: first.y, z: zAt(0, 1) })
   for (const s of pts) {
     const q = at(s), zl = zAt(s, -1), zr = zAt(s, 1)
     m.push({ kind: 'feed', x: q.x, y: q.y, z: zl })

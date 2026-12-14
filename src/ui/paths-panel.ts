@@ -8,6 +8,7 @@ import { loadMachine, mountToolLibrary, saveMachine } from './tool-library'
 import { feedUnit } from './units'
 import { REACH, fluteLength, type CutData } from '../core/tools'
 import { computeFaces, defaultAreas } from '../core/faces'
+import { rampFor } from '../core/toolpath'
 import { RAPID_FEED, simulate, toolAt, type Sim } from '../core/sim'
 import { Carver, makeStock } from '../core/stock'
 import { View3D } from './view3d'
@@ -194,7 +195,8 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
       kind: val('kind') as OpParams['kind'],
       tool: { name: val('tooln'), diameter: num('dia'), spindle: num('rpm'), feed: feedUnit.read(num('feed')), plunge: feedUnit.read(num('plunge')), ...(num('flen') > 0 ? { fluteLen: num('flen') } : {}), ...Object.fromEntries(Object.entries(toolMeta).filter(([, v]) => v !== undefined)) },
       depth: num('depth'), passDepth: num('pass'), safeZ: num('safe'), stepover: num('step') / 100, multi: val('multi') as MultiMode, areas: val('multi') === 'areas' && picked ? [...picked] : undefined,
-      ramp: k !== 'drill' && k !== 'vcarve' && num('ramp') > 0 ? num('ramp') : undefined,
+      // ramp: empty = auto (defaultRamp of the pass), 0 = straight plunge
+      ramp: rampFor(k, num('pass'), val('ramp').trim() === '' ? undefined : num('ramp')),
       ...(k === 'vcarve' ? { vAngle: num('vang'), vStep: num('vstep') } : {}),
       ...((k === 'pocket' || k === 'profile-out' || k === 'profile-in') && val('strat') === 'xy' ? { strategy: 'xy' as const, xyStep: num('xystep') } : {}),
       dir: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && val('dir') === 'conv' ? 'conv' : undefined,
@@ -229,7 +231,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     showTabs(); warnDepth()
     $<HTMLSelectElement>('strat').value = p.strategy ?? 'z'; $<HTMLInputElement>('xystep').value = String(p.xyStep ?? 1); $<HTMLInputElement>('flen').value = p.tool.fluteLen ? String(p.tool.fluteLen) : ''; showXY()
     $<HTMLSelectElement>('dir').value = p.dir ?? 'climb'; $<HTMLSelectElement>('fdir').value = p.finishDir ?? ''; $<HTMLInputElement>('spring').checked = !!p.springPass
-    if (p.ramp || p.tabs || p.allowance || p.dir === 'conv' || p.finishDir || p.springPass) $<HTMLDetailsElement>('tpextra').open = true   // show the options this toolpath uses
+    if (p.tabs || p.allowance || p.dir === 'conv' || p.finishDir || p.springPass) $<HTMLDetailsElement>('tpextra').open = true   // show the options this toolpath uses
   }
 
   function render() {

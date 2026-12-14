@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-14
+
+### Changed
+
+- New profiles and pockets ramp into the material by default: 10 × the pass depth along the contour (about 6°); the *Ramp* field empty = auto, 0 = straight plunge. Toolpaths made before keep their setting.
+- From the second pass on, the tool comes down in rapid to 0.5 mm above the depth already cut (above the tab top on a tab) and feeds only the rest, instead of plunging at plunge feed all the way from safe Z.
+
 ## [0.19.0] - 2026-12-14
 
 ### Added

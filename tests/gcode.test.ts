@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { DEFAULT_DWELL, isGcode, parseCon, runPost } from '../src/core/post'
-import { generate } from '../src/core/toolpath'
+import { generate, PECK_CLEAR, rampFor } from '../src/core/toolpath'
 import type { OpParams, Shape } from '../src/core/types'
 
 const tool = (d: number, s: number): OpParams['tool'] => ({ name: `Flat Ø${d} 2F`, diameter: d, spindle: s, feed: 1000, plunge: 300 })
@@ -33,4 +33,29 @@ test('the spin-up wait is configurable; 0 leaves it out', () => {
     expect(runPost(post(f), tp, { ...job, dwell: 0 }), f).not.toMatch(/G4P/)
   }
   expect(runPost(post('hpgl'), tp, job)).not.toMatch(/G4P/)                // a plotter has no spindle
+})
+
+test('profiles and pockets ramp in by default (10 × pass, about 6°); 0 turns it off; drilling and V-carve never ramp', () => {
+  expect(rampFor('profile-out', 6)).toBe(60)
+  expect(rampFor('pocket', 3)).toBe(30)
+  expect(rampFor('profile-in', 3, 12)).toBe(12)
+  expect(rampFor('profile-out', 6, 0)).toBeUndefined()
+  expect(rampFor('drill', 3)).toBeUndefined()
+  expect(rampFor('vcarve', 3)).toBeUndefined()
+  // with the default ramp no pass goes straight down into uncut material: plunges stop at the surface or the previous pass
+  const p = { ...P('profile-out'), ramp: rampFor('profile-out', 3) }
+  const m = generate([sq], p).moves
+  expect(m.filter(q => q.kind === 'plunge').map(q => q.z)).toEqual([0, -3])
+})
+
+test('later passes come down in rapid to just above the depth already cut, not from safe Z at plunge feed', () => {
+  const m = generate([sq], { ...P('profile-out'), ramp: 20 }).moves
+  const second = m.findIndex((q, i) => i > 2 && q.kind === 'plunge')
+  expect(m[second - 1]).toMatchObject({ kind: 'rapid', z: -3 + PECK_CLEAR })        // rapid down to 0.5 mm above the first pass
+  expect(m[second]).toMatchObject({ kind: 'plunge', z: -3 })
+  // with tabs, a pass never comes down in rapid below what is left of the previous pass
+  const t = generate([sq], { ...P('profile-out'), tabs: 4, tabWidth: 4, tabHeight: 2, passDepth: 1, ramp: 0 }).moves
+  const downs = t.flatMap((q, i) => q.kind === 'rapid' && q.z < 5 && t[i + 1]?.kind === 'plunge' ? [[q.z, t[i + 1]!.z]] : [])
+  expect(downs.length).toBe(5)                                                     // passes 2…6
+  for (const [r, z] of downs) expect(r).toBeCloseTo(z! + 1 + PECK_CLEAR)            // 1 mm passes: 0.5 mm above the previous one
 })

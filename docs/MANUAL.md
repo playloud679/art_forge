@@ -91,7 +91,7 @@ While drawing you can type the values: Tab moves between fields, Enter confirms,
 - **Strategy XY** (trochoidal): for pockets and profiles in hard material. The tool enters with a helix and advances in small circles.
 - **Cutting options:**
   - direction (climb or conventional) and allowance with its finishing direction;
-  - ramp entry;
+  - ramp entry: on by default (empty field = 10 × the pass depth, a slope of about 6°), 0 for a straight plunge. From the second pass on, the tool comes down quickly to 0.5 mm above the depth already cut and feeds only the rest;
   - tabs that hold the part: number, width, height.
 - **Toolpath list:**
   - click to select, ✓ to show or hide in 2D;
