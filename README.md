@@ -4,11 +4,15 @@
 
 ![version](https://img.shields.io/badge/version-0.17.2-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
 
-Browser app for 2D vectors and CNC milling toolpaths, modelled on ArtCAM's 2D workflow. Builds to one self-contained `dist/index.html` that also runs from disk (`file://`).
+An open-source **clone of ArtCAM's 2D workflow**: a browser app for 2D vectors and CNC milling toolpaths, with the look and the way of working of ArtCAM, which Autodesk stopped selling in 2018. Builds to one self-contained `dist/index.html` that also runs from disk (`file://`).
 
 **Try it:** https://playloud679.github.io/art_forge/ — a desktop browser is recommended (built from `main` by `.github/workflows/pages.yml` at every push; tests must pass).
 
 ![A rectangle cut with an outside profile: toolpath list, G-code and the 3D simulation](docs/screenshot.png)
+
+## Relationship to ArtCAM
+
+ArtForge reimplements ArtCAM's 2D workflow and look from scratch: no ArtCAM code, files or artwork is included (the colours were measured from screenshots; the post-processors in `src/postp/` were written for ArtForge). It reads the ArtCAM post-processor (`.con`) files you already have. ArtCAM is a trademark of Autodesk, Inc.; ArtForge is an independent project, not affiliated with or endorsed by Autodesk.
 
 ## Commands
 
