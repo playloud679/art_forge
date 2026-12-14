@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-14
+
+### Added
+
+- New asks for the material size (W, H, thickness) and the job origin: click a corner or the centre of the sheet sketch; Zero Z on surface or bed. Prefilled from the current page.
+
 ## [0.17.9] - 2026-12-14
 
 ### Changed

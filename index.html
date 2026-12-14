@@ -42,6 +42,7 @@ aside{background:var(--face);border-right:1px solid var(--shadow);display:flex;f
 dialog{background:var(--face);color:var(--txt);border:0;box-shadow:var(--raised),0 8px 28px rgba(0,0,0,.45);padding:16px 18px 14px;max-width:380px;font:12px Arial,Helvetica,sans-serif}
 dialog::backdrop{background:rgba(0,0,0,.28)}
 dialog p{margin:0 0 14px;line-height:1.45;font-size:13px}
+#norg{display:block;width:240px;height:130px;margin:6px auto}#norg circle{fill:#fff;stroke:#0a246a;stroke-width:1.5;cursor:pointer}#norg circle.on{fill:#a83838;stroke:#a83838}
 #tabbody{flex:1;overflow:auto;padding:2px 8px 12px;min-height:0}
 #tabs{display:flex;padding:4px 6px 0;border-top:1px solid var(--shadow);box-shadow:inset 0 1px #fff}
 #tabs button{padding:3px 12px 4px;background:var(--face);box-shadow:inset -1px 0 #404040,inset 1px 0 #fff,inset 0 -1px #404040;cursor:pointer;margin-right:1px}
@@ -289,6 +290,11 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
 </aside>
 <main><div id="view"><canvas id="cv"></canvas><canvas id="cv3" hidden title="Drag to rotate, wheel to zoom, double click for the initial view"></canvas></div><div id="palette" aria-label="Colours"></div></main>
 <input type="file" id="openfile" accept=".afg,.acf,.acr" hidden>
+<dialog id="newdlg"><p><b>New project</b>: material size and job origin</p>
+ <div class="row c3"><label title="Width X (mm)">W<input id="nw" type="number" min="1"></label><label title="Height Y (mm)">H<input id="nh" type="number" min="1"></label><label title="Material thickness (mm)">Th.<input id="nt" type="number" min="0.1" step="0.5"></label></div>
+ <svg id="norg" viewBox="0 0 240 130" role="radiogroup" aria-label="Job origin X/Y"><rect id="nrect" fill="#fff" stroke="#000"/></svg>
+ <div class="row c2"><span id="nxy"></span><label title="Machine Z 0: on the material surface or on the bed">Zero Z<select id="nz0"><option value="top">Surface</option><option value="bottom">Bed</option></select></label></div>
+ <div class="row c2"><button class="pri" id="nok">OK</button><button class="b" id="nno">Cancel</button></div></dialog>
 <dialog id="dlg"><p id="dlgmsg"></p><div id="dlgbtns" class="row"></div></dialog>
 <div id="status"><span id="smsg">Ready</span><span class="cell" id="sx">X: 0.000</span><span class="cell" id="sy">Y: 0.000</span><span class="cell" id="sz">Z: 0.000</span><span class="cell" id="sw">W:</span><span class="cell" id="sh">H:</span><span id="zoom"><button id="zout" title="Shrink the interface" aria-label="Shrink the interface">−</button><button id="zv" title="Interface zoom: click to go back to 100%">100%</button><button id="zin" title="Enlarge the interface" aria-label="Enlarge the interface">+</button></span><a id="ver" class="cell" href="https://github.com/playloud679/art_forge" target="_blank" rel="noopener" title="ArtForge on GitHub: source code, changelog, issues"></a></div>
 <script type="module" src="./src/ui/main.ts"></script>

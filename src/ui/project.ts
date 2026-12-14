@@ -1,5 +1,6 @@
 // Docs: docs/modules/ui/project.md
-import type { Doc } from '../core/doc'
+import type { Doc, Page } from '../core/doc'
+import type { OriginXY } from '../core/types'
 import { FILE_EXT, FILE_OPEN_EXTS } from '../core/file'
 
 /** File name without a project (or .json) extension. */
@@ -90,9 +91,46 @@ export function mountProject(doc: Doc, ed: Editor, hooks: Hooks) {
       catch (err) { if ((err as Error).name !== 'AbortError') await ask('Could not open the file: ' + (err as Error).message, ['OK']) }
     } else input.click()
   }
+  // «New» asks the material size and the job origin (corners or centre of the sheet), starting from the current page
+  const ORG: [OriginXY, number, number, string][] = [['tl', 0, 0, 'Top left'], ['tr', 1, 0, 'Top right'], ['c', .5, .5, 'Centre'], ['bl', 0, 1, 'Bottom left'], ['br', 1, 1, 'Bottom right']]
+  function askPage(cur: Page): Promise<Page | null> {
+    const nd = $<HTMLDialogElement>('newdlg'), svg = $('norg'), num = (id: string) => $<HTMLInputElement>(id).valueAsNumber
+    let xy: OriginXY = cur.xy ?? 'bl'
+    $<HTMLInputElement>('nw').value = String(cur.w); $<HTMLInputElement>('nh').value = String(cur.h); $<HTMLInputElement>('nt').value = String(cur.t)
+    $<HTMLSelectElement>('nz0').value = cur.z0 ?? 'top'
+    const draw = () => {      // the sheet in proportion, a dot at each possible origin
+      const w = num('nw') > 0 ? num('nw') : 1, h = num('nh') > 0 ? num('nh') : 1, k = Math.min(200 / w, 100 / h)
+      const x0 = 120 - w * k / 2, y0 = 65 - h * k / 2
+      const r = $('nrect'); r.setAttribute('x', String(x0)); r.setAttribute('y', String(y0)); r.setAttribute('width', String(w * k)); r.setAttribute('height', String(h * k))
+      svg.querySelectorAll('circle').forEach(c => c.remove())
+      for (const [o, fx, fy, label] of ORG) {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        c.setAttribute('cx', String(x0 + fx * w * k)); c.setAttribute('cy', String(y0 + fy * h * k)); c.setAttribute('r', '7')
+        c.setAttribute('role', 'radio'); c.setAttribute('aria-checked', String(o === xy)); c.classList.toggle('on', o === xy)
+        c.innerHTML = `<title>${label}</title>`; c.addEventListener('click', () => { xy = o; draw() }); svg.append(c)
+      }
+      $('nxy').textContent = 'Origin: ' + ORG.find(x => x[0] === xy)![3]
+    }
+    draw()
+    return new Promise(res => {
+      const ac = new AbortController(), end = (p: Page | null) => { ac.abort(); nd.close(); res(p) }
+      for (const id of ['nw', 'nh']) $(id).addEventListener('input', draw, { signal: ac.signal })
+      $('nno').addEventListener('click', () => end(null), { signal: ac.signal })
+      nd.addEventListener('cancel', e => { e.preventDefault(); end(null) }, { signal: ac.signal })
+      nd.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); $('nok').click() } }, { signal: ac.signal })
+      $('nok').addEventListener('click', () => {
+        const w = num('nw'), h = num('nh'), t = num('nt')
+        if (!(w > 0 && h > 0 && t > 0)) return status('New project: width, height and thickness must be greater than 0')
+        const z0 = $<HTMLSelectElement>('nz0').value
+        end({ w, h, t, ...(xy !== 'bl' ? { xy } : {}), ...(z0 === 'bottom' ? { z0: 'bottom' as const } : {}), ...(cur.mat ? { mat: cur.mat } : {}) })
+      }, { signal: ac.signal })
+      nd.showModal(); $<HTMLInputElement>('nw').select()
+    })
+  }
   async function newDoc() {
     if (!(await guard())) return
-    doc.reset(); name = 'Untitled'; handle = null
+    const page = await askPage(doc.page); if (!page) return
+    doc.reset(page); name = 'Untitled'; handle = null
     ed.setTool('select'); hooks.afterLoad(); ed.fit(); refreshTitle(); status('New project')
   }
 

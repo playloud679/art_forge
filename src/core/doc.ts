@@ -35,7 +35,8 @@ export class Doc {
     this.markSaved(); this.emit()
   }
   /** Empty document. */
-  reset() { this.load({ format: FILE_FORMAT, version: 1, savedAt: '', page: { w: 200, h: 150, t: DEFAULT_T }, color: '', shapes: [], toolpaths: [] }) }
+  /** Empty document on `page` (default 200 × 150, origin bottom left); undo history starts over. */
+  reset(page: Page = { w: 200, h: 150, t: DEFAULT_T }) { this.load({ format: FILE_FORMAT, version: 1, savedAt: '', page, color: '', shapes: [], toolpaths: [] }) }
 
   onChange(f: () => void) { this.listeners.add(f) }
   emit() { this.listeners.forEach(f => f()) }
