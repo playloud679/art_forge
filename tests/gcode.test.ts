@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { DEFAULT_DWELL, isGcode, parseCon, runPost } from '../src/core/post'
 import { generate, PECK_CLEAR, rampFor } from '../src/core/toolpath'
+import { cutData, LIBRARY, LIGHT_FACTOR, materialById } from '../src/core/tools'
 import type { OpParams, Shape } from '../src/core/types'
 
 const tool = (d: number, s: number): OpParams['tool'] => ({ name: `Flat Ø${d} 2F`, diameter: d, spindle: s, feed: 1000, plunge: 300 })
@@ -58,4 +59,34 @@ test('later passes come down in rapid to just above the depth already cut, not f
   const downs = t.flatMap((q, i) => q.kind === 'rapid' && q.z < 5 && t[i + 1]?.kind === 'plunge' ? [[q.z, t[i + 1]!.z]] : [])
   expect(downs.length).toBe(5)                                                     // passes 2…6
   for (const [r, z] of downs) expect(r).toBeCloseTo(z! + 1 + PECK_CLEAR)            // 1 mm passes: 0.5 mm above the previous one
+})
+
+test('machine profile: the spindle maximum limits the speed and the feed is recomputed from the chip load', () => {
+  const t = LIBRARY.find(x => x.name === 'Flat Ø6 2F')!, mdf = materialById('mdf'), free = 100_000   // no feed cap
+  expect(cutData(t, mdf).spindle).toBe(21200)                                   // default machine: 8000–24000 rpm
+  const fast = cutData(t, mdf, { rpmMin: 0, rpmMax: 24000, feedMax: free }), slow = cutData(t, mdf, { rpmMin: 0, rpmMax: 12000, feedMax: free })
+  expect(slow.spindle).toBe(12000)
+  // the same chip load per tooth at the lower speed: 0.28 mm × 2 flutes × 12000 rpm = 6720 mm/min
+  expect(slow.feed).toBe(6720)
+  expect(slow.feed / slow.spindle).toBeCloseTo(fast.feed / fast.spindle, 2)
+})
+
+test('light machine: depth per pass and feed × LIGHT_FACTOR, and the deflection limit still applies on top', () => {
+  const mdf = materialById('mdf'), mc = { rpmMin: 0, rpmMax: 12000, feedMax: 100_000 }
+  const t = LIBRARY.find(x => x.name === 'Flat Ø6 2F')!
+  const rigid = cutData(t, mdf, mc), light = cutData(t, mdf, { ...mc, light: true })
+  expect(LIGHT_FACTOR).toBe(0.5)
+  expect(light.spindle).toBe(rigid.spindle)
+  expect(light.pass).toBe(3)                                                     // 6 mm (1 × Ø in MDF) → 3 mm
+  expect(light.feed).toBe(3360)                                                  // 6720 → 3360 mm/min
+  // the machine's feed cap and the deflection limit still act on top of the factor
+  expect(cutData(t, mdf, { ...mc, feedMax: 1500, light: true }).feed).toBe(1500)
+  const thin = LIBRARY.find(x => x.name === 'Flat Ø3 2F')!
+  const free = cutData(thin, materialById('hardwood'), { ...mc, light: true }), far = cutData(thin, materialById('hardwood'), { ...mc, light: true }, 40)
+  expect(far.limited).toBe(true)
+  expect(far.pass).toBeLessThan(free.pass)
+  // drills: half the feed and half the peck
+  const dr = LIBRARY.find(x => x.name === 'Drill Ø5 2F')!, d1 = cutData(dr, mdf, mc), d2 = cutData(dr, mdf, { ...mc, light: true })
+  expect(d2.feed).toBeCloseTo(d1.feed * LIGHT_FACTOR, -1)
+  expect(d2.pass).toBeCloseTo(d1.pass * LIGHT_FACTOR, 1)
 })

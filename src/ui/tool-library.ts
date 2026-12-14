@@ -23,7 +23,7 @@ export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void,
 
   // the machine's limits are the user's, not the project's: remembered in this browser
   let machine = loadMachine()
-  const mIds: [keyof Machine, string][] = [['rpmMin', 'mrmin'], ['rpmMax', 'mrmax'], ['feedMax', 'mfmax']]
+  const mIds: ['rpmMin' | 'rpmMax' | 'feedMax', string][] = [['rpmMin', 'mrmin'], ['rpmMax', 'mrmax'], ['feedMax', 'mfmax']]
   for (const [k, id] of mIds) {
     const el = $<HTMLInputElement>(id); el.value = String(machine[k])
     el.addEventListener('change', () => {
@@ -34,6 +34,10 @@ export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void,
       render()
     })
   }
+
+  const lightSel = $<HTMLSelectElement>('mlight')
+  lightSel.value = machine.light ? '1' : ''
+  lightSel.addEventListener('change', () => { machine = { ...loadMachine(), light: lightSel.value === '1' }; if (!machine.light) delete machine.light; saveMachine(machine); render() })
 
   for (const m of MATERIALS) { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; mat.append(o) }
   $('tlstick').addEventListener('input', () => render())

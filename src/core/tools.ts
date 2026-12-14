@@ -62,9 +62,15 @@ export function fluteLength(t: Pick<Tool, 'diameter'> & Partial<Pick<Tool, 'shap
   return Math.min(30, Math.max(4, 3 * D))
 }
 
-/** What the spindle and the machine allow; `dwell`: seconds to wait after the spindle starts (G-code, see core/post). */
-export interface Machine { rpmMin: number; rpmMax: number; feedMax: number; dwell?: number }
+/**
+ * What the spindle and the machine allow. `light`: a light, flexible frame (hobby routers of the 3018 class, aluminium
+ * profile gantries): depth per pass and chip load are multiplied by LIGHT_FACTOR. `dwell`: seconds to wait after the
+ * spindle starts (G-code, see core/post).
+ */
+export interface Machine { rpmMin: number; rpmMax: number; feedMax: number; light?: boolean; dwell?: number }
 export const DEFAULT_MACHINE: Machine = { rpmMin: 8000, rpmMax: 24000, feedMax: 6000 }
+/** Light machine: half the depth per pass and half the chip load (so half the feed at the same speed) of a rigid one. */
+export const LIGHT_FACTOR = 0.5
 
 /** `deflection`: estimated sideways bend of the tool in mm; `limited`: depth or feed were reduced to keep it small; `xyStep`: advance per loop (mm) of the 'xy' (trochoidal) strategy, cutting with the whole flute length (0 for V bits and drills). */
 export interface CutData { spindle: number; feed: number; plunge: number; pass: number; stepover: number; deflection: number; limited: boolean; xyStep: number }
@@ -96,6 +102,8 @@ export function deflection(D: number, stickout: number, kc: number, ap: number, 
  * n = vc·1000 / (π·D) within the spindle range; feed = n · flutes · fz, fz = fz6 · (D / 6)^1.3; plunge and depth per pass
  * as the material's fractions (at most half the diameter below Ø3). V bits cut mostly near the tip, so speed and chip load use half their diameter; drills use
  * half the cutting speed and a feed per revolution of 0.1·fz6·D, plunging at that feed with pecks one diameter deep.
+ * A speed above the spindle's maximum is limited to it and the feed follows from the chip load at that speed. On a light
+ * machine (`mc.light`) depth per pass and chip load are scaled by LIGHT_FACTOR first (drills: feed and peck).
  * Then, for cutters that cut sideways (not drills), the bend is kept within DEFLECTION_MAX: first the depth per pass comes
  * down (to 0.1·D at least), then the chip load (to 30 % of its value at least: thinner chips rub instead of cutting).
  * Feeds are capped by the machine; values are rounded (speed to 100 rpm, feeds to 10 mm/min, depth to 0.1 mm, or 0.05 mm
@@ -106,15 +114,15 @@ export function cutData(t: Tool, m: Material, mc: Machine = DEFAULT_MACHINE, sti
   const dEff = shape === 'vbit' ? D / 2 : D
   const vc = shape === 'drill' ? m.vc / 2 : m.vc
   const n = Math.min(mc.rpmMax, Math.max(mc.rpmMin, (vc * 1000) / (Math.PI * dEff)))
-  const L = stickout ?? defaultStickout(D)
+  const L = stickout ?? defaultStickout(D), lf = mc.light ? LIGHT_FACTOR : 1
   if (shape === 'drill') {
-    const feed = Math.min(mc.feedMax, n * 0.1 * m.fz6 * D)
-    return { spindle: round(n, 100), feed: round(feed, 10), plunge: round(feed, 10), pass: round(D, 0.1), stepover: 0.4, deflection: 0, limited: false, xyStep: 0 }
+    const feed = Math.min(mc.feedMax, n * 0.1 * m.fz6 * D * lf)
+    return { spindle: round(n, 100), feed: round(feed, 10), plunge: round(feed, 10), pass: round(D * lf, 0.1), stepover: 0.4, deflection: 0, limited: false, xyStep: 0 }
   }
-  let fz = m.fz6 * Math.pow(dEff / 6, 1.3)
+  let fz = m.fz6 * Math.pow(dEff / 6, 1.3) * lf
   fz = Math.min(fz, mc.feedMax / (n * z))                          // what the machine can feed
   // small cutters (under 3 mm) break easily: never deeper than half their diameter per pass
-  let ap = D * (D < 3 ? Math.min(m.ap, 0.5) : m.ap), limited = false
+  let ap = D * (D < 3 ? Math.min(m.ap, 0.5) : m.ap) * lf, limited = false
   const bend = () => deflection(D, L, m.kc, ap, fz)   // a V bit bends as its whole body, not its tip
   if (bend() > DEFLECTION_MAX) {
     limited = true

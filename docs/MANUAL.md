@@ -84,8 +84,10 @@ While drawing you can type the values: Tab moves between fields, Enter confirms,
   - union, intersection, even/odd;
   - or *Pick areas*: Tab steps through the areas, Space includes or excludes one.
 - **Tool:** type the diameter, rpm and feeds, or open **Library…**.
-  - Pick the cutter shape, the material and your machine's limits.
-  - It proposes starting values, reduced where the cutter would deflect too much. Try them and adjust.
+  - Pick the cutter shape, the material and your machine: spindle speed range, maximum feed and **Frame**.
+  - Set *Max* to your spindle's real top speed: when the ideal speed is higher, the speed is limited and the feed is recomputed for the same chip per tooth.
+  - *Frame = Light* is for hobby routers with a flexible frame (3018 class, aluminium profiles, spindles of 10,000–12,000 rpm): half the depth per pass and half the feed of a rigid machine.
+  - It proposes starting values, reduced further where the cutter would deflect too much. Try them and adjust.
   ![The tool library: cutter shape, material, starting speeds and feeds, machine limits](manual/library.png)
 - **Depth:** *Total*, *Pass* (each layer) and *Safe Z* (height for rapid moves).
 - **Strategy XY** (trochoidal): for pockets and profiles in hard material. The tool enters with a helix and advances in small circles.

@@ -254,6 +254,7 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
    <div id="tllist" class="tplist tllist" role="listbox" aria-label="Tools"></div>
    <div class="settings">Your machine (spindle speed, maximum feed)</div>
    <div class="row c3"><label title="Minimum spindle speed">Min<input id="mrmin" type="number" min="0" step="1000"></label><label title="Maximum spindle speed">Max<input id="mrmax" type="number" min="0" step="1000"></label><label title="Maximum machine feed (mm/min)">F<input id="mfmax" type="number" min="0" step="500"></label></div>
+   <label title="Light: a hobby router with a flexible frame (3018 class, aluminium profiles): half the depth per pass and half the feed of a rigid machine. The deflection limit still applies on top. Set Max to your spindle's top speed (often 10,000–12,000 rpm on these machines).">Frame<select id="mlight"><option value="">Rigid</option><option value="1">Light (× 0.5 pass and feed)</option></select></label>
    <div class="hint">Starting values computed from the material (cutting speed, chip load per tooth), limited by your machine and by the cutter's deflection (⇣ = pass or feed reduced to keep it within 0.02 mm): try them and adjust.</div>
   </div>
   <div class="row c2"><label title="Tool diameter (mm)">Ø<input id="dia" type="number" value="6" step="0.1"></label><label title="Revolutions per minute">RPM<input id="rpm" type="number" value="12000"></label></div>

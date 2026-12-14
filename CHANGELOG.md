@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-14
+
+### Added
+
+- Machine profile: *Library → Frame = Light* for hobby routers (3018 class): depth per pass and chip load × 0.5 (`LIGHT_FACTOR`), on top of which the machine's feed cap and the deflection limit still apply. Ø6 in MDF on a 12,000 rpm light machine: 12,000 rpm, 3 mm passes, 3360 mm/min (rigid 24,000 rpm machine: 21,200 rpm, 6 mm, 6000 mm/min).
+- `artforge.machine(m?)` reads or changes the machine profile; `artforge.toolpath()` and `artforge.cutData()` now use it (before, the scripting API always assumed the default machine).
+
 ## [0.20.0] - 2026-12-14
 
 ### Changed

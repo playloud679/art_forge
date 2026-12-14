@@ -10,10 +10,10 @@ import { simulate } from '../core/sim'
 import { parseSvg } from '../core/svg'
 import { rampFor } from '../core/toolpath'
 import { jobOf, makeToolpath, movesOf, originOf, pathLengths, sortOps, toRuntime } from '../core/toolpaths'
-import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById } from '../core/tools'
+import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById, type Machine } from '../core/tools'
 import type { OpParams, Page, Pt, Shape, Tool, ToolpathDef } from '../core/types'
 import { simPaths } from './paths-panel'
-import { loadMachine } from './tool-library'
+import { loadMachine, saveMachine } from './tool-library'
 import { DEFAULT_POST, addPost, postNames, postTexts, removePost } from './posts'
 import { version } from '../../package.json'
 
@@ -96,7 +96,9 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     materials: () => MATERIALS.map(m => ({ id: m.id, name: m.name })),
     tools: (shape?: Tool['shape']) => LIBRARY.filter(t => !shape || t.shape === shape).map(t => t.name),
     /** Cutting data for a library tool in a material (default: the page's). */
-    cutData: (tool: string | Tool, material?: string, stickout?: number) => { const t = findTool(tool); return cutData(t, materialById(material ?? doc.page.mat), undefined, stickout ?? defaultStickout(t.diameter)) },
+    cutData: (tool: string | Tool, material?: string, stickout?: number) => { const t = findTool(tool); return cutData(t, materialById(material ?? doc.page.mat), loadMachine(), stickout ?? defaultStickout(t.diameter)) },
+    /** The machine profile used for cutting data and G-code (limits, light frame, spin-up wait); with an argument, changes and keeps it (in this browser). */
+    machine(m?: Partial<Machine>) { if (m) saveMachine({ ...loadMachine(), ...m }); return loadMachine() },
 
     // ---- toolpaths ----
     /**
@@ -108,7 +110,7 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
       if (!(depth > 0)) fail('depth must be > 0')
       const t = findTool(tool), src = byIds(shapes)
       if (!src.length) fail('no vectors to machine')
-      const c = cutData(t, materialById(material ?? doc.page.mat), undefined, Math.max(stickout ?? defaultStickout(t.diameter), depth + 1))
+      const c = cutData(t, materialById(material ?? doc.page.mat), loadMachine(), Math.max(stickout ?? defaultStickout(t.diameter), depth + 1))
       const p: OpParams = {
         stepover: c.stepover, safeZ: 5, ...rest, kind, depth, passDepth: rest.passDepth ?? Math.min(c.pass, depth),
         tool: { ...t, spindle: spindle ?? c.spindle, feed: feed ?? c.feed, plunge: plunge ?? c.plunge },

@@ -8,7 +8,8 @@ Built-in tool library and cutting data computed from the material.
 - `LIBRARY` — tools by shape (`ToolShape`: flat, ball, vbit, drill; `SHAPE_LABEL`): flat Ø1–12 (2 or 3 flutes) plus single-flute Ø3–8, ball Ø1–12, V bits 20°–120° Ø3.175–25, drills Ø1–10. Names are unique.
 - `fluteLength(tool)` — the tool's `fluteLen`, else flat/ball 3 × Ø within 4–30 mm, drill 6 × Ø within 6–40 mm, V bit the height of its cone. Library tools carry it as `fluteLen`.
 - `cutData(tool, material, machine)` → `{spindle, feed, plunge, pass, stepover, deflection, limited, xyStep}`:
-  - n = vc·1000 / (π·D), within `machine.rpmMin…rpmMax`;
+  - n = vc·1000 / (π·D), within `machine.rpmMin…rpmMax`; a speed above the spindle's maximum is limited to it and the feed below follows from the chip load at that speed (Ø6 in MDF: 21,200 rpm on the default machine, 12,000 rpm and 6720 mm/min with a 12,000 rpm spindle);
+  - **light machine** (`machine.light`, since 0.21.0): depth per pass and chip load × `LIGHT_FACTOR` (0.5) — so half the feed at the same speed; drills: half the feed and the peck. Applied before the machine's feed cap and the deflection limit, which still act on top (Ø6 in MDF, 12,000 rpm: pass 6 → 3 mm, feed 6720 → 3360 mm/min);
   - feed = n · flutes · fz, fz = fz6 · (D/6)^1.3 (the slope of the makers' chip load charts: MDF ≈0.25 at Ø6.35, ≈0.1 at Ø3.175, ≈0.04 at Ø1.6), capped at `machine.feedMax`; plunge = feed × the material's fraction;
   - V bits use half their diameter (they cut near the tip); drills use half the cutting speed, a feed per revolution of 0.1·fz6·D, plunge = feed, pecks one diameter deep;
   - pass = D × ap, at most ½ D below Ø3; stepover 40 % (15 % for ball noses);
@@ -16,6 +17,6 @@ Built-in tool library and cutting data computed from the material.
   - **`xyStep`** (trochoidal XY strategy, flat and ball): advance per loop cutting with the whole flute length — with radial engagement ae the chip is fz·√(ae/D) thick, so ae = D·(DEFLECTION_MAX / bend at full flute depth)², within 0.05 mm … 0.1·D (usual trochoidal step); MDF Ø6 → 0.6 mm; 0 for V bits and drills;
   - rounded: 100 rpm, 10 mm/min, 0.1 mm (0.05 mm below 1 mm).
 - `REACH` (3) — typical cutting length of flat and ball cutters, × D (used by the depth warning in `ui/paths-panel`).
-- `DEFAULT_MACHINE` — 8000–24000 rpm, 6000 mm/min.
+- `DEFAULT_MACHINE` — 8000–24000 rpm, 6000 mm/min, rigid. `Machine`: `rpmMin`, `rpmMax`, `feedMax`, `light?`, `dwell?` (G-code spin-up wait, `core/post`).
 
 **Depends on:** `core/types`.
