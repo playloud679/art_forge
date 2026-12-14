@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.8] - 2026-12-14
+
+### Changed
+- **Wording** (README, `index.html`, code comments, module docs, `AGENTS.md`): ArtForge is described by what it is — a free 2D CAM for CNC routers, familiar to ArtCAM users — and ArtCAM is named only for compatibility (it reads ArtCAM `.con` post-processors), with the trademark note. Colour tokens and the palette are described as ArtForge's own.
+- **Docs/Test**: `ui/shell`, `ui/editor`, `ui/paths-panel`, `ui/tool-library`, `core/post` docs reworded; `VERSION`, `package.json`, README badge set to 0.17.8.
+
 ## [0.17.7] - 2026-12-14
 
 ### Changed

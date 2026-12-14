@@ -1128,7 +1128,7 @@ export class Editor {
     this.onCoords({ x: this.cursor.x, y: this.cursor.y, size: this.sizeInfo() })
     this.updateEntry()
   }
-  /** The tool at the current time, as in ArtCAM's 2D view: no swept area (that is the 3D view's job), just a circle as wide as the cutter — filled while it cuts — with a cross. */
+  /** The tool at the current time: no swept area (that is the 3D view's job), just a circle as wide as the cutter — filled while it cuts — with a cross. */
   private drawSim(s: Sim, time: number) {
     const at = toolAt(s, time); if (!at) return
     const ctx = this.ctx
@@ -1140,7 +1140,7 @@ export class Editor {
     ctx.restore()
   }
 
-  /** mm rulers along the top and left edges, with a marker line at the cursor (as in ArtCAM's 2D view). */
+  /** mm rulers along the top and left edges, with a marker line at the cursor. */
   private drawRulers(w: number, h: number) {
     const ctx = this.ctx, T = RULER_PX, face = this.css('--ruler'), ink = this.css('--fg'), edge = this.css('--shadow')
     ctx.save()

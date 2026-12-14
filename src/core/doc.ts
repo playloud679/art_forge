@@ -9,7 +9,7 @@ export type { Page }
 export class Doc {
   shapes: Shape[] = []
   selection: number[] = []
-  /** Colour given to newly added shapes (ArtCAM's current palette colour); empty = default black. */
+  /** Colour given to newly added shapes (the current palette colour); empty = default black. */
   color = ''
   toolpaths: ToolpathDef[] = []
   tpSel: number[] = []

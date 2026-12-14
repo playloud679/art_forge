@@ -1,6 +1,6 @@
 // Docs: docs/modules/ui/api.md
 // Post-processors by file name: the ones written for ArtForge (src/postp/*.con, bundled into the page so it also runs from
-// file://) plus the user's own .con files (e.g. from an ArtCAM install), imported once and kept in localStorage.
+// file://) plus the user's own .con files (ArtCAM post-processor format), imported once and kept in localStorage.
 import { isPost, parseCon } from '../core/post'
 
 const BUNDLED = Object.fromEntries(Object.entries(

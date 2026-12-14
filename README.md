@@ -2,17 +2,17 @@
 
 # ArtForge (`art_forge`)
 
-![version](https://img.shields.io/badge/version-0.17.7-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
+![version](https://img.shields.io/badge/version-0.17.8-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
 
-An open-source **clone of ArtCAM's 2D workflow**: a browser app for 2D vectors and CNC milling toolpaths, with the look and the way of working of ArtCAM, which Autodesk stopped selling in 2018. Builds to one self-contained `dist/index.html` that also runs from disk (`file://`).
+A free 2D CAM for CNC routers in the browser: 2D vectors and milling toolpaths, with a classic desktop-CAD way of working that will feel familiar to ArtCAM users. Builds to one self-contained `dist/index.html` that also runs from disk (`file://`).
 
 **Try it:** https://playloud679.github.io/art_forge/ — a desktop browser is recommended (built from `main` by `.github/workflows/pages.yml` at every push; tests must pass).
 
 ![A rectangle cut with an outside profile: toolpath list, G-code and the 3D simulation](docs/screenshot.png)
 
-## Relationship to ArtCAM
+## ArtCAM compatibility
 
-ArtForge reimplements ArtCAM's 2D workflow and look from scratch: no ArtCAM code, files or artwork is included (the colours were measured from screenshots; the post-processors in `src/postp/` were written for ArtForge). It reads the ArtCAM post-processor (`.con`) files you already have. ArtCAM is a trademark of Autodesk, Inc.; ArtForge is an independent project, not affiliated with or endorsed by Autodesk.
+ArtForge reads ArtCAM post-processor (`.con`) files, so a machine set up for ArtCAM keeps its post. All code, post-processors and artwork in this repository are ArtForge's own. ArtCAM is a trademark of Autodesk, Inc.; ArtForge is an independent project, not affiliated with or endorsed by Autodesk.
 
 ## Commands
 

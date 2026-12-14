@@ -59,7 +59,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     const files = [...(pfile.files ?? [])]; pfile.value = ''
     const ok: string[] = [], bad: string[] = []; let stored = true
     for (const f of files) {
-      // ArtCAM posts are Windows-1252 text
+      // .con posts are Windows-1252 text
       try { const r = addPost(f.name, new TextDecoder('windows-1252').decode(await f.arrayBuffer())); ok.push(r.name); stored &&= r.stored } catch { bad.push(f.name) }
     }
     if (ok.length) fillPosts(ok[0])
@@ -73,7 +73,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     remove(); return true
   }
 
-  // ---- operation icons (ArtCAM-style buttons instead of a drop-down) ----
+  // ---- operation icons (buttons instead of a drop-down) ----
   const kinds: OpKind[] = ['profile-out', 'profile-in', 'profile-on', 'pocket', 'vcarve', 'drill']
   const grid = $('opgrid')
   for (const k of kinds) {

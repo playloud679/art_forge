@@ -72,7 +72,7 @@ document.querySelectorAll<HTMLElement>('[data-acc]').forEach(c => c.addEventList
   for (const x of c.querySelectorAll<HTMLDetailsElement>(':scope > details:not(.keep)')) if (x !== d) x.open = false
 }, true))   // 'toggle' does not bubble: listen in the capture phase
 
-// ---------- colour palette bar: Exec/DEFAULT.PAL, in the order ArtCAM shows it ----------
+// ---------- colour palette bar: ten basic swatches ----------
 const PALETTE = ['#000000', '#ffffff', '#00ffff', '#3142dd', '#5ebe50', '#d80e22', '#a32ce2', '#ffff80', '#afa036', '#facc14']
 const cur = document.createElement('div'); cur.className = 'cur'; cur.title = 'Current colour'; cur.innerHTML = '<i style="background:#000"></i>'
 $('palette').append(cur)

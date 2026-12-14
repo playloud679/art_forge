@@ -38,7 +38,7 @@ const KINDS: Kind[] = [
   ], build: v => {
     const w = n(v, 'w'), h = v.type === 'square' ? w : n(v, 'h')
     if (!(w > 0 && h > 0)) return 'Width and height must be positive'
-    // ArtCAM defines the rectangle by its centre and rotates it about that point.
+    // The rectangle is defined by its centre and rotates about that point.
     const c = { x: n(v, 'cx'), y: n(v, 'cy') }, a = n(v, 'ang'), corner = { x: c.x - w / 2, y: c.y - h / 2 }
     const st = a ? rotate([mk([corner], false)], c, (a * Math.PI) / 180)[0]!.pts[0]! : corner
     return { ...add(C.rectangle({ x: st.x, y: st.y, w, h, radius: n(v, 'radius'), invert: !!v.invert, angle: a })), dims: D.rectDims(st.x, st.y, w, h, n(v, 'radius'), a) }
@@ -148,7 +148,7 @@ for (const k of KINDS) for (const f of k.fields) {
   if (f.kind === undefined && !f.unit) f.unit = f.id === 'ang' ? '°' : ['sides', 'pts', 'a', 'b'].includes(f.id) ? undefined : 'mm'
 }
 
-/** "Create 2D object" panel: parameter form → dashed preview → Create / Close, as in ArtCAM's Geometry sidebar. */
+/** "Create 2D object" panel: parameter form → dashed preview → Create / Close, in the sidebar. */
 export function mountCreatePanel(doc: Doc, ed: Editor) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
   const sel = $<HTMLSelectElement>('ckind'), box = $('cfields'), msg = $('cmsg'), addRow = $('cadd')

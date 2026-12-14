@@ -2,7 +2,7 @@
 
 **Source:** `src/ui/tool-library.ts` · **Tests:** none (browser check; the data in `tests/tools.test.ts`)
 
-`mountToolLibrary(doc, apply, current)` → `{ toggle, render }` — the «Library…» box in the Toolpaths panel's Tool section (not an ArtCAM-style database dialog):
+`mountToolLibrary(doc, apply, current)` → `{ toggle, render }` — the «Library…» box in the Toolpaths panel's Tool section (not a database dialog):
 
 1. **Shape** — four buttons (Flat, Ball, V-bit, Drill); opens on the shape of the tool being edited.
 2. **Material** — the project's material (`doc.page.mat`, saved with the project); **Stickout** — the stickout from the collet used by the deflection limit (empty = 3 × Ø, at least 5 mm); never less than the toolpath's total depth + 1 mm (`current().depth`), since the tool must reach that deep — the list refreshes when the depth changes.

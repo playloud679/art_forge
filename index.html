@@ -4,9 +4,8 @@
 <meta name="description" content="ArtForge: 2D vectors and milling toolpaths">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='afw' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23dfbb88'/%3E%3Cstop offset='1' stop-color='%23b8894f'/%3E%3C/linearGradient%3E%3ClinearGradient id='afs' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%2356636f'/%3E%3Cstop offset='.45' stop-color='%23e3e8ee'/%3E%3Cstop offset='1' stop-color='%2346515c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='11' fill='url(%23afw)' stroke='%238a6238' stroke-width='1.5'/%3E%3Cpath d='M10 49 C 20 49, 19 29, 29 29 S 39 45, 45 33' fill='none' stroke='%235e3b1d' stroke-width='9' stroke-linecap='round'/%3E%3Cpath d='M10 49 C 20 49, 19 29, 29 29 S 39 45, 45 33' fill='none' stroke='%23a83838' stroke-width='3' stroke-linecap='round'/%3E%3Cg transform='rotate(18 45 33)'%3E%3Crect x='40' y='7' width='10' height='11' rx='1.5' fill='url(%23afs)' stroke='%233a434d' stroke-width='.8'/%3E%3Crect x='41.5' y='17.5' width='7' height='15.5' fill='url(%23afs)' stroke='%233a434d' stroke-width='.8'/%3E%3Cpath d='M41.5 21 L48.5 24 M41.5 25.5 L48.5 28.5 M41.5 30 L48.5 33' stroke='%233a434d' stroke-width='1.5'/%3E%3C/g%3E%3C/svg%3E">
 <style>
-/* ArtCAM colours, measured from its own screenshots (ArtCAM Pro 2D view):
-   work area and rulers #f1f2f0, model area white with a thin black border, vectors black, SELECTED vectors magenta (#ff00ff),
-   highlight #0a246a, toolpaths brick red (#a83838, line core measured on an ArtCAM 2D view with toolpaths beside magenta selected vectors). The ten swatches are Exec/DEFAULT.PAL. Where ArtCAM does not show a use (preview, quotes, guides) the colour is a choice. */
+/* Colour tokens: work area and rulers #f1f2f0, model area white with a thin black border, vectors black, selected vectors
+   magenta (#ff00ff), highlight #0a246a, toolpaths brick red (#a83838); the palette bar has ten basic swatches. */
 :root{
   --face:#f1f2f0;--hl:#0a246a;--view:#f1f2f0;--txt:#000;--light:#fff;--shadow:#9a9c99;--dkshadow:#404040;--field:#fff;
   --fg:#000;--line:#e2e0da;--page:#fff;--mut:#404040;--pageline:#000;
@@ -277,7 +276,7 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
  </details>
  <details id="gcsec"><summary>G-code</summary>
   <label>Post-processor<select id="post"></select></label>
-  <div class="row c2"><button class="b" id="postadd" title="Add your own ArtCAM post-processors (.con files, e.g. from the Postp folder of an ArtCAM install). They are kept in this browser.">Import .con…</button><button class="b" id="postdel">Remove</button></div>
+  <div class="row c2"><button class="b" id="postadd" title="Add your own post-processors in ArtCAM .con format (e.g. the ones your machine already uses). They are kept in this browser.">Import .con…</button><button class="b" id="postdel">Remove</button></div>
   <input type="file" id="postfile" accept=".con,.CON" multiple hidden>
   <label title="For machines without an automatic tool changer: at every tool change the spindle stops (M5), the machine waits (M0) while you fit the new cutter and resume, then restarts at the new speed. G-code posts without a tool change block always stop."><input id="tppause" type="checkbox">Pause at tool change (M0)</label>
   <div class="hint" id="tpexp"></div>

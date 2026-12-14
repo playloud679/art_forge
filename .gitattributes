@@ -1,2 +1,2 @@
-# ArtCAM post-processors: vendor data, keep bytes (CRLF, trailing spaces) exactly as shipped
+# Post-processors (.con): data files, keep bytes (CRLF, trailing spaces) exactly as written
 src/postp/** -text -whitespace

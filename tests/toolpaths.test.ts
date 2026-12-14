@@ -9,7 +9,7 @@ import type { OpParams } from '../src/core/types'
 const sq = rectShape({ x: 0, y: 0 }, { x: 50, y: 50 })
 const P = (kind: OpParams['kind'], d = 6, feed = 1000): OpParams => ({ kind, tool: { name: '', diameter: d, spindle: 12000, feed, plunge: 300 }, depth: 6, passDepth: 3, safeZ: 5, stepover: 0.4 })
 
-test('default name follows ArtCAM style and the toolpath snapshots its vectors', () => {
+test('default name is [Kind] Tool and the toolpath snapshots its vectors', () => {
   const t = makeToolpath([sq], P('pocket'))
   expect(t.name).toBe('[Pocket] Cutter Ø6')
   sq.pts[0]!.x = -999            // later edits of the vector must not change the toolpath
