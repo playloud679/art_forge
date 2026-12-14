@@ -33,6 +33,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 #status{grid-column:2/4;background:var(--face);padding:2px 4px;color:var(--txt);border-top:1px solid var(--shadow);box-shadow:inset 0 1px #fff;display:flex;gap:3px;align-items:center}
 #status #smsg{flex:1;padding:1px 6px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #status #zoom{display:flex;gap:1px}#status #zoom button{min-width:22px;padding:0 4px;box-shadow:var(--raised)}#status #zoom #zv{min-width:44px}
+#status #ver{min-width:0;color:var(--txt);text-decoration:none}#status #ver:hover{text-decoration:underline}
 #status .cell{min-width:96px;padding:1px 6px;box-shadow:inset 1px 1px #808080,inset -1px -1px #fff;font-variant-numeric:tabular-nums}
 aside{background:var(--face);border-right:1px solid var(--shadow);display:flex;flex-direction:column;min-height:0;padding:0}
 #filebar{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px 8px 4px;border-bottom:1px solid var(--shadow);box-shadow:0 1px 0 #fff}
@@ -288,6 +289,6 @@ textarea{width:100%;height:180px;font:11px "Courier New",monospace;white-space:p
 <main><div id="view"><canvas id="cv"></canvas><canvas id="cv3" hidden title="Drag to rotate, wheel to zoom, double click for the initial view"></canvas></div><div id="palette" aria-label="Colours"></div></main>
 <input type="file" id="openfile" accept=".afg,.acf,.acr" hidden>
 <dialog id="dlg"><p id="dlgmsg"></p><div id="dlgbtns" class="row"></div></dialog>
-<div id="status"><span id="smsg">Ready</span><span class="cell" id="sx">X: 0.000</span><span class="cell" id="sy">Y: 0.000</span><span class="cell" id="sz">Z: 0.000</span><span class="cell" id="sw">W:</span><span class="cell" id="sh">H:</span><span id="zoom"><button id="zout" title="Shrink the interface" aria-label="Shrink the interface">−</button><button id="zv" title="Interface zoom: click to go back to 100%">100%</button><button id="zin" title="Enlarge the interface" aria-label="Enlarge the interface">+</button></span></div>
+<div id="status"><span id="smsg">Ready</span><span class="cell" id="sx">X: 0.000</span><span class="cell" id="sy">Y: 0.000</span><span class="cell" id="sz">Z: 0.000</span><span class="cell" id="sw">W:</span><span class="cell" id="sh">H:</span><span id="zoom"><button id="zout" title="Shrink the interface" aria-label="Shrink the interface">−</button><button id="zv" title="Interface zoom: click to go back to 100%">100%</button><button id="zin" title="Enlarge the interface" aria-label="Enlarge the interface">+</button></span><a id="ver" class="cell" href="https://github.com/playloud679/art_forge" target="_blank" rel="noopener" title="ArtForge on GitHub: source code, changelog, issues"></a></div>
 <script type="module" src="./src/ui/main.ts"></script>
 </body></html>

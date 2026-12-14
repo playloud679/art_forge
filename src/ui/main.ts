@@ -1,5 +1,6 @@
 // Docs: docs/modules/ui/shell.md
 import { Doc } from '../core/doc'
+import { version } from '../../package.json'
 import { parseDxf } from '../core/dxf'
 import { parseSvg } from '../core/svg'
 import { align, bboxOf, booleanOp, centerOf, clone, distribute, ellipseShape, join, mirror, move, newId, polarArray, rectArray, rectShape, reverse, rotate, scale, toDxf, type AlignMode, type BoolOp } from '../core/ops'
@@ -124,6 +125,9 @@ document.querySelectorAll<HTMLElement>('[data-ic]').forEach(b => {
   set(saved)
   btn.addEventListener('click', () => set(!document.body.classList.contains('compact')))
 }
+
+// version at the right of the status bar, a link to the repository
+$('ver').textContent = `ArtForge ${version}`
 
 // interface zoom (− / % / + in the status bar): CSS zoom on <html> via --uiz, remembered in this browser
 {

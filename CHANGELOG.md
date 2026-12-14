@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-14
+
+### Added
+- **Version in the interface** (`ui/shell`): «ArtForge 0.17.1» at the right of the status bar, from `package.json`, linking to the GitHub repository.
+- **Docs/Test**: `ui/shell` doc updated; `VERSION`, `package.json`, README badge set to 0.17.1.
+
 ## [0.17.0] - 2026-12-14
 
 ### Changed
