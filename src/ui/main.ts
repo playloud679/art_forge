@@ -64,6 +64,7 @@ ed.onTool('select')
 document.querySelectorAll<HTMLButtonElement>('#tabs button[data-t]').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll<HTMLElement>('#tabs button[data-t]').forEach(x => x.classList.toggle('on', x === b))
   document.querySelectorAll<HTMLElement>('.tab').forEach(t => { t.hidden = t.dataset.tab !== b.dataset.t })
+  if (b.dataset.t !== 'assist' && ed.tool !== 'select') ed.setTool('select')   // leaving the Assistant releases its drawing/editing tool
 }))
 // accordion: in a [data-acc] container opening a section closes its sibling sections (those marked .keep stay as they are)
 document.querySelectorAll<HTMLElement>('[data-acc]').forEach(c => c.addEventListener('toggle', e => {

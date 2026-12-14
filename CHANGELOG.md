@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.9] - 2026-12-14
+
+### Changed
+
+- Opening the Toolpaths or Project tab releases the drawing or editing tool chosen in the Assistant and switches the canvas back to Select.
+
 ## [0.17.8] - 2026-12-14
 
 ### Changed
