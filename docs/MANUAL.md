@@ -8,6 +8,8 @@ Every button and field has a tooltip, and the status bar at the bottom says what
 
 ## The screen
 
+![The Assistant tab: drawing tools on the left, a star selected on the sheet](manual/overview.png)
+
 - **Left toolbar:** drawing and editing tools.
 - **Sidebar, three tabs at the bottom:**
   - **Project:** page, material, machine zero, grid and snap, import/export;
@@ -29,6 +31,8 @@ The grid icon at the right of the tabs switches to *compact mode*: every command
 4. **Simulate:** *Simulation → ▶ Play*, and *3D* to see the machined material.
 5. **G-code:** choose the post-processor, press **Generate**, check the text and press **Download**.
 6. **Save** the project (`.afg`) to change it later.
+
+![New: material size, job origin and Zero Z](manual/new.png)
 
 ## Machine zero
 
@@ -64,6 +68,8 @@ While drawing you can type the values: Tab moves between fields, Enter confirms,
 
 ## Toolpaths
 
+![The Toolpaths tab: list, operation, tool and depths; the pocket of the star drawn on the sheet](manual/toolpaths.png)
+
 | Operation | What it does |
 |---|---|
 | Profile outside / inside | Cuts along the vector, with the tool outside or inside it; tabs, allowance, finishing lap, spring pass |
@@ -80,6 +86,7 @@ While drawing you can type the values: Tab moves between fields, Enter confirms,
 - **Tool:** type the diameter, rpm and feeds, or open **Library…**.
   - Pick the cutter shape, the material and your machine's limits.
   - It proposes starting values, reduced where the cutter would deflect too much. Try them and adjust.
+  ![The tool library: cutter shape, material, starting speeds and feeds, machine limits](manual/library.png)
 - **Depth:** *Total*, *Pass* (each layer) and *Safe Z* (height for rapid moves).
 - **Strategy XY** (trochoidal): for pockets and profiles in hard material. The tool enters with a helix and advances in small circles.
 - **Cutting options:**
@@ -91,9 +98,17 @@ While drawing you can type the values: Tab moves between fields, Enter confirms,
   - *Up/Down* changes the machining order;
   - *Update selected* rewrites a toolpath with new settings, or with the selected vectors when the box is ticked.
 
+## Simulation
+
+*Simulation* runs the selected toolpaths, or all visible ones, and shows the material removed. Drag the bar to scrub, *▶ Play* at 10–1000× real time, *3D* for the machined part (drag to rotate, wheel to zoom), *■ Stop* to close.
+
+![Simulation in 3D: drilling, pocket, V-carve and outside profile with tabs](manual/sim3d.png)
+
 ## G-code and post-processors
 
 *Generate* writes the selected toolpaths, or all of them when none is selected, in one program.
+
+![The G-code section: post-processor, Generate, Download](manual/gcode.png)
 
 | Post | For |
 |---|---|
