@@ -13,7 +13,7 @@ import { jobOf, makeToolpath, movesOf, originOf, pathLengths, sortOps, toRuntime
 import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById, type Machine } from '../core/tools'
 import type { OpParams, Page, Pt, Shape, Tool, ToolpathDef } from '../core/types'
 import { simPaths } from './paths-panel'
-import { loadMachine, saveMachine } from './tool-library'
+import { loadMachine, resetMachine, saveMachine } from './tool-library'
 import { addPost, postFile, postNames, postTexts, removePost } from './posts'
 import { version } from '../../package.json'
 
@@ -92,8 +92,14 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     tools: (shape?: Tool['shape']) => LIBRARY.filter(t => !shape || t.shape === shape).map(t => t.name),
     /** Cutting data for a library tool in a material (default: the page's). */
     cutData: (tool: string | Tool, material?: string, stickout?: number) => { const t = findTool(tool); return cutData(t, materialById(material ?? doc.page.mat), loadMachine(), stickout ?? defaultStickout(t.diameter)) },
-    /** The machine profile used for cutting data and G-code (limits, light frame, spin-up wait); with an argument, changes and keeps it (in this browser). */
-    machine(m?: Partial<Machine>) { if (m) saveMachine({ ...loadMachine(), ...m }); return loadMachine() },
+    /**
+     * The machine profile used for cutting data and G-code (limits, light frame, spin-up wait, park height). With an argument
+     * the given fields are merged into the stored profile (the others stay: `machine({ light: false })` turns the light preset
+     * off); `machine.reset()` goes back to the defaults. Kept in this browser; the panels follow.
+     */
+    machine: Object.assign((m?: Partial<Machine>) => { if (m) saveMachine({ ...loadMachine(), ...m }); return loadMachine() }, {
+      reset: () => { resetMachine(); return loadMachine() },
+    }),
 
     // ---- toolpaths ----
     /**

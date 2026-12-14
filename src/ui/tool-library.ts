@@ -14,7 +14,17 @@ const fmt = (n: number) => n.toLocaleString('en-GB')
 export function loadMachine(): Machine {
   try { return { ...DEFAULT_MACHINE, ...JSON.parse(localStorage.getItem(MACHINE_KEY) ?? '{}') } } catch { return { ...DEFAULT_MACHINE } }
 }
-export function saveMachine(m: Machine) { try { localStorage.setItem(MACHINE_KEY, JSON.stringify(m)) } catch { /* not remembered */ } }
+/** Called after the profile changes (panel fields, `artforge.machine()`), so every panel shows the stored values. */
+export const machineChanged: (() => void)[] = []
+export function saveMachine(m: Machine) {
+  try { localStorage.setItem(MACHINE_KEY, JSON.stringify(m)) } catch { /* not remembered */ }
+  for (const f of machineChanged) f()
+}
+/** Forget the stored profile: back to DEFAULT_MACHINE (and the default spin-up wait and park height). */
+export function resetMachine() {
+  try { localStorage.removeItem(MACHINE_KEY) } catch { /* nothing stored */ }
+  for (const f of machineChanged) f()
+}
 
 export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void, current: () => { name: string; shape?: ToolShape; depth: number }) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -24,20 +34,21 @@ export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void,
   // the machine's limits are the user's, not the project's: remembered in this browser
   let machine = loadMachine()
   const mIds: ['rpmMin' | 'rpmMax' | 'feedMax', string][] = [['rpmMin', 'mrmin'], ['rpmMax', 'mrmax'], ['feedMax', 'mfmax']]
+  const showMachine = () => { machine = loadMachine(); for (const [k, id] of mIds) $<HTMLInputElement>(id).value = String(machine[k]); $<HTMLSelectElement>('mlight').value = machine.light ? '1' : '' }
+  machineChanged.push(() => { showMachine(); render() })
   for (const [k, id] of mIds) {
     const el = $<HTMLInputElement>(id); el.value = String(machine[k])
     el.addEventListener('change', () => {
       machine = loadMachine()                                   // the G-code panel may have changed other fields
       const v = parseFloat(el.value); if (v > 0) machine[k] = v; else el.value = String(machine[k])
       if (machine.rpmMin > machine.rpmMax) [machine.rpmMin, machine.rpmMax] = [machine.rpmMax, machine.rpmMin]
-      saveMachine(machine)
-      render()
+      saveMachine(machine)                                      // listeners refresh the fields and the list
     })
   }
 
   const lightSel = $<HTMLSelectElement>('mlight')
   lightSel.value = machine.light ? '1' : ''
-  lightSel.addEventListener('change', () => { machine = { ...loadMachine(), light: lightSel.value === '1' }; if (!machine.light) delete machine.light; saveMachine(machine); render() })
+  lightSel.addEventListener('change', () => { machine = { ...loadMachine(), light: lightSel.value === '1' }; if (!machine.light) delete machine.light; saveMachine(machine) })
 
   for (const m of MATERIALS) { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; mat.append(o) }
   $('tlstick').addEventListener('input', () => render())

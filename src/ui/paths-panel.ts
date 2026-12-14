@@ -4,7 +4,7 @@ import { DEFAULT_DWELL, DEFAULT_PARK_Z, isGcode, parseCon, runPost, toolChanges 
 import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, originOf, pathLengths, toRuntime } from '../core/toolpaths'
 import { icon } from './icons'
 import { DEFAULT_POST, addPost, isUserPost, postNames, postTexts, postsChanged, removePost } from './posts'
-import { loadMachine, mountToolLibrary, saveMachine } from './tool-library'
+import { loadMachine, machineChanged, mountToolLibrary, saveMachine } from './tool-library'
 import { feedUnit } from './units'
 import { REACH, fluteLength, type CutData } from '../core/tools'
 import { computeFaces, defaultAreas } from '../core/faces'
@@ -426,7 +426,9 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   $('tpdl').addEventListener('click', generateCode)
   $('tppause').addEventListener('change', () => { if (gcode) generateCode() })
   // machine settings of the G-code (remembered with the machine profile, in this browser)
-  for (const [id, key, def] of [['tpdwell', 'dwell', DEFAULT_DWELL], ['tppark', 'parkZ', DEFAULT_PARK_Z]] as const) {
+  const machineFields = [['tpdwell', 'dwell', DEFAULT_DWELL], ['tppark', 'parkZ', DEFAULT_PARK_Z]] as const
+  machineChanged.push(() => { for (const [id, key, def] of machineFields) $<HTMLInputElement>(id).value = String(loadMachine()[key] ?? def) })
+  for (const [id, key, def] of machineFields) {
     const el = $<HTMLInputElement>(id)
     el.value = String(loadMachine()[key] ?? def)
     el.addEventListener('change', () => {

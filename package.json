@@ -2,7 +2,7 @@
   "name": "art_forge",
   "description": "2D CAD/CAM for CNC routers in the browser: vectors, toolpaths, simulation and G-code in one HTML file",
   "private": true,
-  "version": "0.23.3",
+  "version": "0.24.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

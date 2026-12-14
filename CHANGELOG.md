@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-15
+
+### Added
+
+- `artforge.machine.reset()`: the machine profile back to its defaults (8000–24,000 rpm, 6000 mm/min, rigid, spin-up 3 s, park 20 mm). `artforge.machine(m)` keeps merging `m` into the stored profile; `docs/modules/ui/api.md` shows how to turn a field off (`machine({ light: false })`).
+
+### Fixed
+
+- A change of the machine profile from the console now shows at once in the library (*Your machine*, *Frame*) and in the G-code fields (*Spin-up*, *Park Z*); before, the panels kept the old values until reloaded.
+
 ## [0.23.3] - 2026-12-15
 
 ### Changed
