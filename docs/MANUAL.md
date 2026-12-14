@@ -10,7 +10,7 @@ Every button and field has a tooltip, and the status bar at the bottom says what
 
 ![The Assistant tab: drawing tools on the left, a star selected on the sheet](manual/overview.png)
 
-- **Left toolbar:** drawing and editing tools.
+- **Left toolbar:** drawing and editing tools, shown only in the *Assistant* tab.
 - **Sidebar, three tabs at the bottom:**
   - **Project:** page, material, machine zero, grid and snap, import/export;
   - **Assistant:** draw, edit, text, create 2D objects, align and transform the selection;
