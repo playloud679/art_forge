@@ -124,3 +124,16 @@ test('overcut: a through profile goes overcut mm deeper, tabs stay at the same h
   // pockets ignore it: they never cut through
   expect(minZ({ ...P('pocket'), overcut: 1 })).toBeCloseTo(-6)
 })
+
+test('no two consecutive identical lines, in any bundled post; line numbers stay continuous', () => {
+  const t2 = { ...tool(3, 24000), name: 'Flat Ø3 2F' }
+  const defs = [makeToolpath([sq], { ...P('profile-out'), tabs: 4, tabWidth: 6, tabHeight: 2, ramp: 20 }), makeToolpath([sq], { ...P('pocket', t2) }), makeToolpath([sq], P('drill'))]
+  for (const f of readdirSync('src/postp').map(x => x.replace(/\.con$/, ''))) {
+    for (const j of [job, { fileName: 'j', ...jobOf(defs) }]) {                 // without and with a park height
+      const raw = runPost(post(f), toRuntime(defs), j).split(/\r?\n/).filter(Boolean), l = raw.map(x => x.replace(/^N\d+/, ''))
+      const dup = l.findIndex((x, i) => i > 0 && x === l[i - 1])
+      expect(dup, `${f}: ${l[dup]}`).toBe(-1)
+      if (/^N\d/.test(raw[0]!)) raw.forEach((x, i) => expect(+x.match(/^N(\d+)/)![1]!, f).toBe(10 + 10 * i))
+    }
+  }
+})

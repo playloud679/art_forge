@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-15
+
+### Fixed
+
+- G-code: a move identical to the line before it is no longer written (e.g. `G0Z5.000` twice at the end of the program); numbered posts keep continuous line numbers.
+
 ## [0.23.0] - 2026-12-14
 
 ### Added

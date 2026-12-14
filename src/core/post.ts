@@ -109,7 +109,15 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
     return codes(withNo).replace(/ {2,}/g, ' ').trimEnd()
   }
   const dwell = Math.max(0, job.dwell ?? DEFAULT_DWELL), park = Math.max(job.safeZ, job.parkZ ?? job.safeZ)
-  const emit = (tpl: string, vars: Record<string, number | string>) => { if (dwell > 0 || !tpl.includes('[DWELL]')) out.push(expand(tpl, vars)) }
+  // A move identical to the line before it (e.g. the last retract to Z, then the END block's G0[ZH] to the same Z) does
+  // nothing: leave it out, and give its line number back so the numbering stays continuous.
+  const MOVE = /^(?:G0?[0-3](?!\d)|[XYZ][-+\d.]|P[UD]-?\d)/i                 // G-code moves, HPGL pen up/down
+  const bare = (l: string) => l.replace(/^N\d+\s*/i, '')
+  const put = (line: string) => {
+    if (out.length && MOVE.test(bare(line)) && bare(line) === bare(out[out.length - 1]!)) { if (/^N\d/i.test(line)) lineNo -= cfg.lineInc; return }
+    out.push(line)
+  }
+  const emit = (tpl: string, vars: Record<string, number | string>) => { if (dwell > 0 || !tpl.includes('[DWELL]')) put(expand(tpl, vars)) }
 
   const first = paths[0]
   const home = first?.moves[0]
@@ -140,7 +148,7 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
         const end = prev!.moves[prev!.moves.length - 1]
         const up = cfg.moves['RAPID_RATE_MOVE']
         delete last['Z']                                   // write Z even if already there: the operator's hands go near the tool
-        if (up && end) { const l = expand(up, { ...vars, X: end.x * k, Y: end.y * k, Z: park * k }); if (l.trim() && l !== out[out.length - 1]) out.push(l) }
+        if (up && end) { const l = expand(up, { ...vars, X: end.x * k, Y: end.y * k, Z: park * k }); if (l.trim()) put(l) }
         raw('M5')
         raw(`(TOOL CHANGE: FIT ${toolLabel(tp)} - ZERO Z - RESUME)`)
         raw('M0')
@@ -156,7 +164,7 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
       else if (m.kind === 'plunge' && cfg.moves['PLUNGE_RATE_MOVE']) { name = 'PLUNGE_RATE_MOVE'; v.F = tp.tool.plunge * k; afterRapid = true }
       else { name = afterRapid && cfg.moves['FIRST_FEED_RATE_MOVE'] ? 'FIRST_FEED_RATE_MOVE' : 'FEED_RATE_MOVE'; afterRapid = false }
       const tpl = cfg.moves[name]
-      if (tpl) { const line = expand(tpl, v); if (line.trim()) out.push(line) }
+      if (tpl) { const line = expand(tpl, v); if (line.trim()) put(line) }
     }
   })
   for (const l of cfg.lists['END'] ?? []) emit(l, base(paths[paths.length - 1] ?? ({ name: '', tool: { name: '', diameter: 0, spindle: 0, feed: 0, plunge: 0 }, moves: [] })))
