@@ -27,6 +27,8 @@ npm run build   # type-check + single-file build to dist/index.html
 
 ## Scripting API
 
+> **For testing and automation, not for end users.** `window.artforge` exists for automated tests (Playwright), scripted automation and AI agents. While art_forge is in alpha it may change without notice, including in incompatible ways.
+
 The page exposes `window.artforge` (console, Playwright, browser extensions): draw, build toolpaths with cutting data from tool + material, order them for machining, get G-code. Everything lands in the open document and is undoable. See [`docs/modules/ui/api.md`](docs/modules/ui/api.md).
 
 ```js

@@ -1,5 +1,7 @@
 # ui/api
 
+> **For testing and automation, not for end users.** `window.artforge` exists for automated tests (Playwright), scripted automation and AI agents. While art_forge is in alpha it may change without notice, including in incompatible ways.
+
 **Source:** `src/ui/api.ts`, `src/ui/args.ts`, `src/ui/posts.ts` · **Tests:** `tests/api.test.ts` (the API mounted on a `Doc` in Node: argument checks, unchanged document after an error, the examples of this page and of the README), `tests/optimize.test.ts` (the core it calls)
 
 `mountApi(doc, { afterPage, fit })` sets `window.artforge`, a scripting API on the open document. Every mutation runs in `Doc.change` and then `emit()`: one undo step, all or nothing, and the editor and panels redraw. Units: mm, degrees (counter-clockwise), Y up, Z 0 = top of the material. Every argument is checked before anything changes (since 0.25.0, see *Errors*); bad input throws `Error('artforge: …')`.

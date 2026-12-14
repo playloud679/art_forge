@@ -165,4 +165,4 @@ Every post writes straight moves (G0/G1): curves are cut as short segments, fine
 
 ## Scripting
 
-The page exposes `window.artforge` for the browser console or automation. See [`modules/ui/api.md`](modules/ui/api.md).
+Not needed to use art_forge: the page also has a scripting API for automated tests and automation, described in [`modules/ui/api.md`](modules/ui/api.md).
