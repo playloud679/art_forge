@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { flattenContour, parseFont, textShapes, type Font } from '../src/core/font'
 import { bboxOf } from '../src/core/ops'
 import type { Poly } from '../src/core/types'
@@ -53,7 +53,9 @@ describe('textShapes', () => {
 
 const ARIAL = '/System/Library/Fonts/Supplemental/Arial.ttf', OTF = '/System/Library/Fonts/Supplemental/Futura.ttc'
 describe.skipIf(!existsSync(ARIAL))('a real TrueType font (Arial, macOS)', () => {
-  const buf = readFileSync(ARIAL), font = parseFont(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
+  // read in beforeAll: the describe body runs at collection even when skipped (no Arial on Linux CI)
+  let font: Font
+  beforeAll(() => { const buf = readFileSync(ARIAL); font = parseFont(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)) })
   it('reads metrics, the character map and outlines', () => {
     expect(font.unitsPerEm).toBe(2048)
     const g = font.glyphIndex(0x41)
