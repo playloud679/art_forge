@@ -8,7 +8,7 @@ A free 2D CAM for CNC routers in the browser: 2D vectors and milling toolpaths, 
 
 **Try it:** https://playloud679.github.io/art_forge/ — a desktop browser is recommended (built from `main` by `.github/workflows/pages.yml` at every push; tests must pass).
 
-**Manual:** [`docs/MANUAL.md`](docs/MANUAL.md), from the first job to G-code and machine zero.
+**Manual:** [`docs/MANUAL.md`](docs/MANUAL.md) ([PDF](docs/MANUAL.pdf)), from the first job to G-code and machine zero.
 
 ![A rectangle cut with an outside profile: toolpath list, G-code and the 3D simulation](docs/screenshot.png)
 

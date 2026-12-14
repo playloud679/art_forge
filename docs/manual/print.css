@@ -1,0 +1,11 @@
+@page{size:A4;margin:16mm 15mm}
+body{font:10.5pt/1.45 Arial,Helvetica,sans-serif;color:#111;max-width:none}
+h1{font-size:20pt;color:#0a246a;border-bottom:2px solid #0a246a;padding-bottom:4px}
+h2{font-size:14pt;color:#0a246a;margin-top:18pt;break-after:avoid}
+img{max-width:100%;border:1px solid #999;display:block;margin:8pt auto;break-inside:avoid}
+img[src$="new.png"]{max-width:55%}
+table{border-collapse:collapse;width:100%;margin:6pt 0;break-inside:avoid}
+th,td{border:1px solid #bbb;padding:3pt 6pt;text-align:left;vertical-align:top}th{background:#e6e6e6}
+code{font:9.5pt Menlo,Consolas,monospace;background:#f0f0f0;padding:0 2px}
+blockquote{margin:8pt 0;padding:6pt 10pt;border-left:4px solid #a83838;background:#f7eeee}
+figcaption{display:none}
