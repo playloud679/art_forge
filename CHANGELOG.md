@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Notes
+## [0.23.3] - 2026-12-15
 
-- Default post-processor (review of 2026-12-14): the default is already `gcode_arc_mm`. Despite its name it writes no G2/G3: "arc" refers only to the `G17` (XY arc plane) in its header. No bundled post writes arcs, because toolpaths are made of straight segments (offsets and curves are flattened before the post); `runPost` has no arc moves. Writing arcs would need arc fitting of the toolpaths, a new feature, so the default stays as it is. The name is kept because scripts call `artforge.gcode('gcode_arc_mm')`.
+### Changed
+
+- The default post-processor `gcode_arc_mm` is renamed **`gcode_g17_mm`** ("G-code with G17, straight moves"): it never wrote G2/G3, it only adds the G17 plane, so its output matched `gcode_mm` apart from that line and the move home. Why a rename and not arcs: toolpaths keep no arcs (shapes are polylines, offsets come from Clipper as polygons, every move is a straight segment), so writing G2/G3 would mean fitting arcs to every toolpath, more than a contained change to the generator. Future work: arc fitting in `core/toolpath` (fillets, circles, round offsets) with G2/G3 templates in the posts. The old name keeps working in `artforge.gcode('gcode_arc_mm')` and `removePost`; project files never stored the post name, so every saved project opens as before.
 
 ## [0.23.2] - 2026-12-15
 

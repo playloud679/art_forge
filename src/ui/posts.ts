@@ -8,8 +8,10 @@ const BUNDLED = Object.fromEntries(Object.entries(
 ).map(([k, v]) => [k.split('/').pop()!, v]))
 const KEY = 'artforge.posts'
 
-/** The post-processor chosen when nothing else is: ISO G-code in mm with the XY plane set (G17). */
-export const DEFAULT_POST = 'gcode_arc_mm.con'
+/** The post-processor chosen when nothing else is: ISO G-code in mm with the XY plane set (G17), straight moves. */
+export const DEFAULT_POST = 'gcode_g17_mm.con'
+/** Bundled posts that were renamed: the old name still finds the new post (scripts keep working). */
+export const RENAMED: Record<string, string> = { 'gcode_arc_mm.con': 'gcode_g17_mm.con' }
 /** Imported posts by file name (they win over a bundled post of the same name). */
 let user: Record<string, string> = {}
 try { user = JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { /* not available: none */ }
@@ -19,6 +21,16 @@ export let postTexts: Record<string, string> = { ...BUNDLED, ...user }
 export const postsChanged: (() => void)[] = []
 
 export const isUserPost = (name: string) => name in user
+
+/**
+ * The file name of a post asked for by name, with or without `.con`, any case; undefined = DEFAULT_POST. A bundled post's
+ * old name (RENAMED) finds the new one unless an imported post has that name. Undefined when there is none.
+ */
+export function postFile(name?: string): string | undefined {
+  if (name === undefined) return DEFAULT_POST
+  const is = (n: string) => n.toLowerCase() === name.toLowerCase() || n.replace(/\.con$/i, '').toLowerCase() === name.toLowerCase()
+  return Object.keys(postTexts).find(is) ?? Object.entries(RENAMED).find(([old]) => is(old))?.[1]
+}
 /** Post names (file names), sorted. */
 export const postNames = () => Object.keys(postTexts).sort((a, b) => a.localeCompare(b))
 

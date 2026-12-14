@@ -6,6 +6,7 @@ import { DEFAULT_DWELL, isGcode, parseCon, runPost } from '../src/core/post'
 import { generate, PECK_CLEAR, rampFor } from '../src/core/toolpath'
 import { cutData, DEFAULT_MACHINE, DEFLECTION_MAX, LIBRARY, LIGHT_FACTOR, MATERIALS, materialById } from '../src/core/tools'
 import { jobOf, makeToolpath, toRuntime } from '../src/core/toolpaths'
+import { DEFAULT_POST, postFile } from '../src/ui/posts'
 import type { OpParams, Shape } from '../src/core/types'
 
 const tool = (d: number, s: number): OpParams['tool'] => ({ name: `Flat Ø${d} 2F`, diameter: d, spindle: s, feed: 1000, plunge: 300 })
@@ -17,7 +18,7 @@ const lines = (nc: string) => nc.split(/\r?\n/).filter(Boolean).map(l => l.repla
 const GCODE_POSTS = readdirSync('src/postp').map(f => f.replace(/\.con$/, '')).filter(f => isGcode(post(f)))
 
 test('every bundled G-code post waits after M3, in seconds (G4 P3), at the start and after a tool change', () => {
-  expect(GCODE_POSTS.sort()).toEqual(['gcode_arc_mm', 'gcode_inch', 'gcode_mm', 'grbl_mm', 'mach3_mm'])
+  expect(GCODE_POSTS.sort()).toEqual(['gcode_g17_mm', 'gcode_inch', 'gcode_mm', 'grbl_mm', 'mach3_mm'])
   const paths = [generate([sq], P('pocket')), generate([sq], P('profile-out', tool(3, 24000)))].map((t, i) => ({ ...t, tool: { ...t.tool, number: i + 1 } }))
   for (const f of GCODE_POSTS) {
     const l = lines(runPost(post(f), paths, job))
@@ -138,4 +139,16 @@ test('no two consecutive identical lines, in any bundled post; line numbers stay
       if (/^N\d/.test(raw[0]!)) raw.forEach((x, i) => expect(+x.match(/^N(\d+)/)![1]!, f).toBe(10 + 10 * i))
     }
   }
+})
+
+test('the default post is gcode_g17_mm (straight moves, G17); its old name gcode_arc_mm still finds it', () => {
+  expect(DEFAULT_POST).toBe('gcode_g17_mm.con')
+  expect(postFile()).toBe('gcode_g17_mm.con')
+  for (const q of ['gcode_arc_mm', 'GCODE_ARC_MM.con', 'gcode_g17_mm']) expect(postFile(q)).toBe('gcode_g17_mm.con')
+  expect(postFile('no_such_post')).toBeUndefined()
+  const tp = [generate([sq], P('profile-out'))]
+  const l = lines(runPost(post('gcode_g17_mm'), tp, job))
+  expect(l[0]).toBe('G21G90G17')
+  expect(l.some(x => /^G0?[23](?!\d)/.test(x))).toBe(false)                       // no arcs: the name no longer promises them
+  expect(post('gcode_g17_mm').description).toMatch(/straight/)
 })

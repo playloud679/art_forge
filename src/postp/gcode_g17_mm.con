@@ -1,10 +1,11 @@
 ; ISO G-code, millimetres, XY plane set (G17); the default post. No tool changer: tool changes become an M0 pause.
+; Straight moves only (G0/G1), like every bundled post: toolpaths are made of straight segments. Named gcode_arc_mm before 0.23.3.
 ; Written for ArtForge (MIT licence). ArtCAM .con syntax: FORMAT = [name|mode|prefix|int.dec|scale],
 ; mode # prints only when the value changes, @ always; [N] line number; [13][10] = CR LF.
 ; Moves used: RAPID_RATE_MOVE, FIRST_FEED_RATE_MOVE (first feed after a rapid or plunge), FEED_RATE_MOVE, PLUNGE_RATE_MOVE.
 ; G4[DWELL]: wait after M3, P in seconds (as GRBL, LinuxCNC and Mach3 by default; Fanuc-style controls read P as ms: then the wait is too short, never too long).
 ;
-DESCRIPTION = "G-code G17 (mm) (*.tap)"
+DESCRIPTION = "G-code with G17, straight moves (mm) (*.tap)"
 FILE_EXTENSION = "tap"
 UNITS = MM
 END_OF_LINE = "[13][10]"

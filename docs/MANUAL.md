@@ -115,11 +115,13 @@ While drawing you can type the values: Tab moves between fields, Enter confirms,
 
 | Post | For |
 |---|---|
-| `gcode_arc_mm` (default) | Generic G-code in mm, with G17 |
+| `gcode_g17_mm` (default) | Generic G-code in mm, with G17 (called `gcode_arc_mm` before 0.23.3) |
 | `gcode_mm`, `gcode_inch` | Generic G-code in mm or inches |
 | `grbl_mm` | GRBL controllers |
 | `mach3_mm` | Mach3, Mach4, LinuxCNC: numbered lines, automatic tool change T…M6 |
 | `hpgl` | Plotters |
+
+Every post writes straight moves (G0/G1): curves are cut as short segments, fine enough for the drawing, not as G2/G3 arcs.
 
 - **Import .con…** loads your machine's own ArtCAM post-processor files, for example from an old ArtCAM install. They are kept in the browser, marked ★, and *Remove* deletes them.
 - **Spin-up (s):** after the spindle starts (M3), at the beginning and after every tool change, the program waits this long (`G4 P`, in seconds) before cutting. Default 3 s, 0 = no wait; remembered in the browser. With Mach3, the option that reads G04 in milliseconds must be off.

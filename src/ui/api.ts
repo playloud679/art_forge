@@ -14,7 +14,7 @@ import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById, type Machin
 import type { OpParams, Page, Pt, Shape, Tool, ToolpathDef } from '../core/types'
 import { simPaths } from './paths-panel'
 import { loadMachine, saveMachine } from './tool-library'
-import { DEFAULT_POST, addPost, postNames, postTexts, removePost } from './posts'
+import { addPost, postFile, postNames, postTexts, removePost } from './posts'
 import { version } from '../../package.json'
 
 /** What `toolpath()` takes: the kind, the vectors (ids, default all), a library tool name or a full Tool, the depth; the rest is optional. */
@@ -40,12 +40,7 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
 
   const findTool = (t: string | Tool): Tool => typeof t !== 'string' ? { ...t }
     : { ...(LIBRARY.find(x => x.name.toLowerCase() === t.toLowerCase()) ?? fail(`unknown tool "${t}" (see tools())`)) }
-  const findPost = (name?: string) => {
-    const keys = Object.keys(postTexts)
-    const k = name === undefined ? DEFAULT_POST
-      : keys.find(n => n.toLowerCase() === name.toLowerCase() || n.replace(/\.con$/i, '').toLowerCase() === name.toLowerCase())
-    return k ?? fail(`unknown post-processor "${name}" (see posts())`)
-  }
+  const findPost = (name?: string) => postFile(name) ?? fail(`unknown post-processor "${name}" (see posts())`)
   const summary = (d: ToolpathDef) => {
     const m = movesOf(d)
     return { id: d.id, name: d.name, kind: d.params.kind, tool: d.params.tool.name, depth: d.params.depth, passDepth: d.params.passDepth,
