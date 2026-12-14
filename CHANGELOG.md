@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.3] - 2026-12-14
+
+### Changed
+- **Logo and favicon** (`docs/icon.svg`, `docs/logo.svg`, `index.html`): a V-carved «A» in wood (each groove with a lit and a shaded wall, as a V bit leaves it) on a square bevelled tile in the ArtCAM title-bar blue `#0a246a` — it recalls ArtCAM's era, colours and V-carving, without copying its mark. Replaces the end-mill-and-groove icon of 0.17.2.
+- **Docs/Test**: `VERSION`, `package.json`, README badge set to 0.17.3.
+
 ## [0.17.2] - 2026-12-14
 
 ### Added
