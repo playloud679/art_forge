@@ -82,7 +82,7 @@ A tool object: **name**, **diameter** (> 0), and optionally `spindle`, `feed`, `
 | `vStep`, `xyStep` | > 0 | 0.1; `cutData.xyStep` when `strategy` is `xy` |
 | `strategy` | `z` `xy` | `z` |
 
-Missing cutting data comes from `core/tools.cutData` with the tool sticking out at least depth + 1 mm (as in the tool library). An empty result throws instead of adding the toolpath. Summary: `{id, name, kind, tool, depth, passDepth, spindle, feed, plunge, moves, cut, rapid, minutes}`.
+Missing cutting data comes from `core/tools.cutData` with the tool sticking out at least depth + 1 mm (as in the tool library). An empty result throws instead of adding the toolpath, with the reason from `core/toolpaths.emptyReason`: which vector is open, the tool's diameter against the vector's smallest side, or which vector is not valid geometry. Summary: `{id, name, kind, tool, depth, passDepth, spindle, feed, plunge, moves, cut, rapid, minutes}`.
 
 ### Output
 

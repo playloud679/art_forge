@@ -1,7 +1,7 @@
 // Docs: docs/modules/ui/paths-panel.md
 import type { Doc } from '../core/doc'
 import { DEFAULT_DWELL, DEFAULT_PARK_Z, isGcode, parseCon, runPost, toolChanges } from '../core/post'
-import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, originOf, pathLengths, toRuntime } from '../core/toolpaths'
+import { KIND_LABEL, defaultName, emptyReason as coreEmptyReason, jobOf, makeToolpath, movesOf, originOf, pathLengths, toRuntime } from '../core/toolpaths'
 import { icon } from './icons'
 import { DEFAULT_POST, addPost, isUserPost, postNames, postTexts, postsChanged, removePost } from './posts'
 import { loadMachine, machineChanged, mountToolLibrary, saveMachine } from './tool-library'
@@ -299,16 +299,16 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     }
     const typed = val('tname').trim(), cur = doc.selectedPaths[0]
     const def = makeToolpath(src, p, typed && typed !== cur?.name ? typed : undefined)
-    if (!movesOf(def).length) return say(emptyReason(p, src.length))
+    if (!movesOf(def).length) return say(emptyReason(p, src))
     ed.setAreaPick(null)
     doc.checkpoint(); doc.addToolpath(def); doc.emit()
     say(`Toolpath created from ${src.length} vector${src.length === 1 ? '' : 's'}${deep(p)}`)
   }
   /** Why a toolpath came out empty, in words the user can act on. */
-  function emptyReason(p: OpParams, n: number) {
+  function emptyReason(p: OpParams, src: Shape[]) {
     if (p.multi === 'areas') return 'No toolpath: the picked areas are too small for the tool (or none is picked).'
-    if (p.kind !== 'drill' && n > 1 && p.multi === 'intersect') return 'No toolpath: the shapes do not intersect (or the tool is too wide). Try «Even/odd» or «Each shape on its own».'
-    return 'No toolpath generated: check that the vectors are closed and the tool is not too wide.'
+    if (p.kind !== 'drill' && src.length > 1 && p.multi === 'intersect') return 'No toolpath: the shapes do not intersect (or the tool is too wide). Try «Even/odd» or «Each shape on its own».'
+    return 'No toolpath: ' + coreEmptyReason(src, p)
   }
   function update() {
     const defs = doc.selectedPaths; if (!defs.length) return
@@ -318,7 +318,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     // replace (never mutate) so the cached moves are recomputed
     const next = defs.map(d => ({ ...d, name: defs.length === 1 ? val('tname').trim() || defaultName(p) : d.name, params: p, source: resrc ? doc.selected.map(s => ({ ...s, pts: s.pts.map(q => ({ ...q })) })) : d.source }))
     if (p.multi === 'areas' && (!picked || next.some(d => keyOf(d.source) !== pickKey))) return say('Press «Pick areas…» to pick the areas of this toolpath.')
-    if (next.some(d => !movesOf(d).length)) return say(emptyReason(p, next[0]!.source.length))
+    if (next.some(d => !movesOf(d).length)) return say(emptyReason(p, next.find(d => !movesOf(d).length)!.source))
     ed.setAreaPick(null)
     doc.checkpoint()
     for (const d of next) doc.replaceToolpath(d)

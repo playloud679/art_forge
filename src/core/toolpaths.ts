@@ -1,7 +1,7 @@
 // Docs: docs/modules/core/toolpath.md
 import { bboxOf, newId } from './ops'
 import { DEFAULT_PARK_Z } from './post'
-import { generate } from './toolpath'
+import { area, generate } from './toolpath'
 import type { Move, OpKind, OpParams, Page, Pt, Shape, Tool, Toolpath, ToolpathDef } from './types'
 
 export const KIND_LABEL: Record<OpKind, string> = {
@@ -13,6 +13,41 @@ export const defaultName = (p: OpParams) => `[${KIND_LABEL[p.kind]}] ${toolName(
 
 export function makeToolpath(source: Shape[], params: OpParams, name?: string): ToolpathDef {
   return { id: newId(), name: name?.trim() || defaultName(params), params, source: source.map(s => ({ ...s, pts: s.pts.map(p => ({ ...p })) })), visible: true }
+}
+
+const mm = (v: number) => `${+v.toFixed(2)} mm`
+const ids = (ss: Shape[]) => `${ss.length === 1 ? 'vector' : 'vectors'} ${ss.map(s => s.id).join(', ')}`
+
+/**
+ * Why a toolpath of `source` with `p` came out without moves, in words the user can act on, checked in this order:
+ * vectors that are not valid geometry (fewer than 2 points, a closed one with no area), open vectors when the kind needs
+ * closed ones (every kind but profile-on and drill), a tool wider than the vectors (pocket, profile-in: its diameter plus
+ * twice the allowance against the smallest side of the largest vector), vectors that do not overlap (multi 'intersect'),
+ * no area picked (multi 'areas'). Open or invalid vectors that were skipped are named after the main reason.
+ */
+export function emptyReason(source: Shape[], p: OpParams): string {
+  const invalid = source.filter(s => s.pts.length < 2 || (s.closed && (s.pts.length < 3 || Math.abs(area(s.pts)) < 1e-9)))
+  const valid = source.filter(s => !invalid.includes(s))
+  const needClosed = p.kind !== 'profile-on' && p.kind !== 'drill'
+  const open = needClosed ? valid.filter(s => !s.closed) : [], closed = valid.filter(s => !open.includes(s))
+  const skipped = [
+    ...(invalid.length ? [`${ids(invalid)} not valid geometry (fewer than 3 points or no area)`] : []),
+    ...(open.length ? [`${ids(open)} open`] : []),
+  ]
+  const also = skipped.length ? ` (skipped: ${skipped.join('; ')})` : ''
+  if (!valid.length) return `${ids(invalid)} ${invalid.length === 1 ? 'is' : 'are'} not valid geometry: fewer than 3 points, or a closed shape with no area.`
+  if (!closed.length) return `${ids(open)} ${open.length === 1 ? 'is' : 'are'} open: ${p.kind} needs closed vectors (close ${open.length === 1 ? 'it' : 'them'}, or use profile-on).`
+  if (p.multi === 'areas') return `no area picked, or the picked areas are too small for the tool (Ø${mm(p.tool.diameter)})${also}.`
+  if (p.multi === 'intersect' && closed.length > 1) return `the vectors do not overlap (multi: intersect), or the tool (Ø${mm(p.tool.diameter)}) is too wide for what they share${also}.`
+  if (p.kind === 'pocket' || p.kind === 'profile-in') {
+    const allow = Math.max(0, p.allowance ?? 0), need = p.tool.diameter + 2 * allow
+    const widest = closed.map(s => { const b = bboxOf([s])!; return { s, w: Math.min(b.x1 - b.x0, b.y1 - b.y0) } }).sort((a, b) => b.w - a.w)[0]!
+    const tool = `Ø${mm(p.tool.diameter)}${allow ? ` plus ${mm(allow)} allowance per side` : ''}`
+    return need > widest.w
+      ? `the tool is too wide for the vectors: ${tool}, while the widest (vector ${widest.s.id}) measures ${mm(widest.w)} on its smallest side${also}.`
+      : `the tool (${tool}) does not fit inside the vectors: the widest (vector ${widest.s.id}) measures ${mm(widest.w)} on its smallest side but is narrower in places${also}.`
+  }
+  return `no moves for these vectors with these settings${also}.`
 }
 
 // Moves are derived data: computed on demand and cached per definition object, so undo snapshots stay small.

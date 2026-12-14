@@ -30,7 +30,8 @@ export function offsetPolys(polys: Poly[], delta: number): Poly[] {
   return out.map(fromC)
 }
 
-const area = (p: Poly) => p.reduce((s, a, i) => {
+/** Signed area of a polygon (counter-clockwise > 0). */
+export const area = (p: Poly) => p.reduce((s, a, i) => {
   const b = p[(i + 1) % p.length]!
   return s + (a.x * b.y - b.x * a.y)
 }, 0) / 2

@@ -116,3 +116,16 @@ test('the examples of the README and of docs/modules/ui/api.md run as written', 
   doc = new Doc(); af = mountApi(doc, { afterPage: () => {}, fit: () => {} })
   expect(new Function('artforge', blocks('README.md')[0]! + '\nreturn nc')(af)).toMatch(/^G21G90\r?\n/)
 })
+
+test('an empty toolpath says why: open vector (which), tool wider than the shape (sizes), invalid geometry', () => {
+  const [open] = af.polyline([[0, 0], [40, 0], [40, 30]])
+  expect(err(() => af.toolpath({ ...tp, shapes: open }))).toBe(`artforge: toolpath(): the toolpath is empty: vector ${open} is open: pocket needs closed vectors (close it, or use profile-on).`)
+  const [small] = af.circle({ x: 100, y: 100, r: 2 })
+  expect(err(() => af.toolpath({ ...tp, shapes: small }))).toBe(`artforge: toolpath(): the toolpath is empty: the tool is too wide for the vectors: Ø6 mm, while the widest (vector ${small}) measures 4 mm on its smallest side.`)
+  expect(err(() => af.toolpath({ ...tp, kind: 'profile-in', allowance: 0.5, tool: 'Flat Ø4 2F', shapes: [small!, open!] })))
+    .toBe(`artforge: toolpath(): the toolpath is empty: the tool is too wide for the vectors: Ø4 mm plus 0.5 mm allowance per side, while the widest (vector ${small}) measures 4 mm on its smallest side (skipped: vector ${open} open).`)
+  const [flat] = af.polyline([[0, 50], [5, 50], [10, 50]], true)
+  expect(err(() => af.toolpath({ ...tp, shapes: flat }))).toBe(`artforge: toolpath(): the toolpath is empty: vector ${flat} is not valid geometry: fewer than 3 points, or a closed shape with no area.`)
+  expect(doc.toolpaths).toEqual([])
+  expect(af.toolpath({ ...tp, kind: 'profile-on', shapes: open }).moves).toBeGreaterThan(0)   // open is fine on the line
+})

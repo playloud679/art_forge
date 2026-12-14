@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-12-15
+
+### Fixed
+
+- An empty toolpath says why, in `artforge.toolpath()` and in the Toolpaths panel, instead of "open vectors, or the tool is too wide": which vector is open when the kind needs closed ones; the tool's diameter (plus the allowance) against the smallest side of the widest vector when it does not fit; which vector is not valid geometry (fewer than 3 points, or no area). Vectors skipped for those reasons are named after the main one (`core/toolpaths.emptyReason`).
+
 ## [0.25.1] - 2026-12-15
 
 ### Fixed

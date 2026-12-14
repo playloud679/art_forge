@@ -9,7 +9,7 @@ import { DEFAULT_DWELL, DEFAULT_PARK_Z, parseCon, runPost } from '../core/post'
 import { simulate } from '../core/sim'
 import { parseSvg } from '../core/svg'
 import { rampFor } from '../core/toolpath'
-import { jobOf, makeToolpath, movesOf, originOf, pathLengths, sortOps, toRuntime } from '../core/toolpaths'
+import { emptyReason, jobOf, makeToolpath, movesOf, originOf, pathLengths, sortOps, toRuntime } from '../core/toolpaths'
 import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById, type Machine } from '../core/tools'
 import type { OpParams, Page, Pt, Shape, Tool, ToolpathDef } from '../core/types'
 import { KINDS, MULTI } from '../core/file'
@@ -46,7 +46,7 @@ export const API_OPTIONS = SPEC
 /** What `toolpath()` takes: the kind, the vectors (ids, default all), a library tool name or a full Tool, the depth; the rest is optional. */
 export type ToolpathOpts = Partial<Omit<OpParams, 'tool'>> & {
   kind: OpParams['kind']; depth: number; tool: string | Tool
-  shapes?: number[]; name?: string; material?: string; stickout?: number
+  shapes?: number | number[]; name?: string; material?: string; stickout?: number
   spindle?: number; feed?: number; plunge?: number
 }
 
@@ -210,7 +210,7 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
       // ramp entry on by default for profiles and pockets (ramp: 0 turns it off)
       const ramp = rampFor(kind, p.passDepth, rest.ramp); if (ramp) p.ramp = ramp; else delete p.ramp
       const def = makeToolpath(src, p, name)
-      if (!movesOf(def).length) fail('toolpath(): the toolpath is empty: open vectors, or the tool is too wide.')
+      if (!movesOf(def).length) fail('toolpath(): the toolpath is empty: ' + emptyReason(src, p))
       commit(() => doc.addToolpath(def))
       return summary(def)
     },
