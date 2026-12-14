@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Default post-processor (review of 2026-12-14): the default is already `gcode_arc_mm`. Despite its name it writes no G2/G3: "arc" refers only to the `G17` (XY arc plane) in its header. No bundled post writes arcs, because toolpaths are made of straight segments (offsets and curves are flattened before the post); `runPost` has no arc moves. Writing arcs would need arc fitting of the toolpaths, a new feature, so the default stays as it is. The name is kept because scripts call `artforge.gcode('gcode_arc_mm')`.
 
+## [0.23.2] - 2026-12-15
+
+### Fixed
+
+- *Frame = Light* now halves the feed it promised: the factor is applied last, after the spindle limit, the machine's feed cap and the deflection limit, to feed, plunge and depth per pass. Before, it scaled the chip load ahead of the feed cap, so with the default machine (6000 mm/min) a Ø6 in MDF went from F6000 only to F5940, with half the pass. Now F3000, plunge 900, pass 3 mm. The light values are rounded down and never exceed half the rigid ones; the bend can only get smaller.
+
 ## [0.23.1] - 2026-12-15
 
 ### Fixed

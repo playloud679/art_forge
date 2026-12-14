@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { DEFAULT_DWELL, isGcode, parseCon, runPost } from '../src/core/post'
 import { generate, PECK_CLEAR, rampFor } from '../src/core/toolpath'
-import { cutData, LIBRARY, LIGHT_FACTOR, materialById } from '../src/core/tools'
+import { cutData, DEFAULT_MACHINE, DEFLECTION_MAX, LIBRARY, LIGHT_FACTOR, MATERIALS, materialById } from '../src/core/tools'
 import { jobOf, makeToolpath, toRuntime } from '../src/core/toolpaths'
 import type { OpParams, Shape } from '../src/core/types'
 
@@ -72,24 +72,26 @@ test('machine profile: the spindle maximum limits the speed and the feed is reco
   expect(slow.feed / slow.spindle).toBeCloseTo(fast.feed / fast.spindle, 2)
 })
 
-test('light machine: depth per pass and feed × LIGHT_FACTOR, and the deflection limit still applies on top', () => {
-  const mdf = materialById('mdf'), mc = { rpmMin: 0, rpmMax: 12000, feedMax: 100_000 }
-  const t = LIBRARY.find(x => x.name === 'Flat Ø6 2F')!
-  const rigid = cutData(t, mdf, mc), light = cutData(t, mdf, { ...mc, light: true })
+test('light machine: LIGHT_FACTOR applied last, so feed, plunge and pass are at most half the rigid ones, capped or not', () => {
   expect(LIGHT_FACTOR).toBe(0.5)
-  expect(light.spindle).toBe(rigid.spindle)
-  expect(light.pass).toBe(3)                                                     // 6 mm (1 × Ø in MDF) → 3 mm
-  expect(light.feed).toBe(3360)                                                  // 6720 → 3360 mm/min
-  // the machine's feed cap and the deflection limit still act on top of the factor
-  expect(cutData(t, mdf, { ...mc, feedMax: 1500, light: true }).feed).toBe(1500)
-  const thin = LIBRARY.find(x => x.name === 'Flat Ø3 2F')!
-  const free = cutData(thin, materialById('hardwood'), { ...mc, light: true }), far = cutData(thin, materialById('hardwood'), { ...mc, light: true }, 40)
-  expect(far.limited).toBe(true)
-  expect(far.pass).toBeLessThan(free.pass)
-  // drills: half the feed and half the peck
-  const dr = LIBRARY.find(x => x.name === 'Drill Ø5 2F')!, d1 = cutData(dr, mdf, mc), d2 = cutData(dr, mdf, { ...mc, light: true })
-  expect(d2.feed).toBeCloseTo(d1.feed * LIGHT_FACTOR, -1)
-  expect(d2.pass).toBeCloseTo(d1.pass * LIGHT_FACTOR, 1)
+  const mdf = materialById('mdf'), t = LIBRARY.find(x => x.name === 'Flat Ø6 2F')!
+  // default machine (feedMax 6000 limits the feed): F6000 → F3000, plunge and pass halved too
+  const r = cutData(t, mdf), l = cutData(t, mdf, { ...DEFAULT_MACHINE, light: true })
+  expect([r.spindle, r.feed, r.plunge, r.pass]).toEqual([21200, 6000, 1800, 6])
+  expect([l.spindle, l.feed, l.plunge, l.pass]).toEqual([21200, 3000, 900, 3])
+  // every library cutter in every material, with the feed capped and not capped: never more than half, never a larger bend
+  for (const mc of [DEFAULT_MACHINE, { rpmMin: 0, rpmMax: 12000, feedMax: 100_000 }, { rpmMin: 0, rpmMax: 12000, feedMax: 1500 }])
+    for (const tool of LIBRARY) for (const m of MATERIALS) {
+      const a = cutData(tool, m, mc, 30), b = cutData(tool, m, { ...mc, light: true }, 30), k = `${tool.name} ${m.id} ${mc.feedMax}`
+      expect(b.spindle, k).toBe(a.spindle)
+      expect(b.feed, k).toBeLessThanOrEqual(a.feed * LIGHT_FACTOR + 1e-9)
+      expect(b.plunge, k).toBeLessThanOrEqual(a.plunge * LIGHT_FACTOR + 1e-9)
+      expect(b.pass, k).toBeLessThanOrEqual(a.pass * LIGHT_FACTOR + 1e-9)
+      expect(b.deflection, k).toBeLessThanOrEqual(a.deflection + 1e-12)
+      if (!a.limited) expect(b.deflection, k).toBeLessThanOrEqual(DEFLECTION_MAX)
+    }
+  // not capped: exactly half (12000 rpm, 0.28 mm × 2 flutes: 6720 → 3360)
+  expect(cutData(t, mdf, { rpmMin: 0, rpmMax: 12000, feedMax: 100_000, light: true }).feed).toBe(3360)
 })
 
 test('park height: [ZH] goes up to park Z (separate from safe Z) before the last move home and at a tool change', () => {

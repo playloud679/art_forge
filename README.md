@@ -2,7 +2,7 @@
 
 # ArtForge (`art_forge`)
 
-![version](https://img.shields.io/badge/version-0.23.1-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
+![version](https://img.shields.io/badge/version-0.23.2-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
 
 A free 2D CAD/CAM for CNC routers in the browser: draw 2D vectors, turn them into milling toolpaths and G-code, with a classic desktop-CAD way of working that will feel familiar to ArtCAM users. Builds to one self-contained `dist/index.html` that also runs from disk (`file://`).
 
