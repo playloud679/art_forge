@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-14
+
+### Changed
+- **Own DXF reader** (`core/dxf`): `dxf-parser` (and its `loglevel`) removed; the app now has one runtime dependency, `clipper-lib`. The reader takes the ASCII group-code pairs of the ENTITIES section: LINE, CIRCLE, ARC, LWPOLYLINE, old-style POLYLINE/VERTEX/SEQEND. Same shapes as before on the files tried (four logos, 177–194 shapes each, identical point counts and bounding boxes).
+
+### Fixed
+- **Polyline arcs** (`core/dxf`): bulges in (LW)POLYLINE vertices were dropped, so rounded corners and slots came in as straight lines; they are now arcs.
+- **Mirrored entities** (`core/dxf`): arcs, circles and polylines with extrusion (0,0,-1), as AutoCAD writes mirrored geometry, came in on the wrong side; X is now negated.
+- **Binary DXF** is refused with a message instead of importing nothing.
+
+### Notes
+- Still not read (as before): SPLINE, ELLIPSE, INSERT (block references), text.
+- **Docs/Test**: `core/dxf` doc rewritten; new `tests/dxf.test.ts` (9 tests). `VERSION`, `package.json`, README badge set to 0.17.0.
+
 ## [0.16.1] - 2026-12-14
 
 ### Fixed

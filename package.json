@@ -1,7 +1,7 @@
 {
   "name": "art_forge",
   "private": true,
-  "version": "0.16.1",
+  "version": "0.17.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,7 +17,6 @@
     "vitest": "^5.0.5"
   },
   "dependencies": {
-    "clipper-lib": "^6.4.2",
-    "dxf-parser": "^1.1.2"
+    "clipper-lib": "^6.4.2"
   }
 }
