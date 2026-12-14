@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 72">
   <svg x="4" y="4" width="64" height="64" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4296"/><stop offset="1" stop-color="#0a246a"/></linearGradient>
-    <linearGradient id="w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3c08b"/><stop offset="1" stop-color="#bd8d55"/></linearGradient>
+    <linearGradient id="afb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4296"/><stop offset="1" stop-color="#0a246a"/></linearGradient>
+    <linearGradient id="afw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3c08b"/><stop offset="1" stop-color="#bd8d55"/></linearGradient>
   </defs>
-  <rect width="64" height="64" fill="url(#b)"/>
+  <rect width="64" height="64" fill="url(#afb)"/>
   <path d="M1 63V1h62" fill="none" stroke="#7d9be0" stroke-width="2"/>
   <path d="M63 1v62H1" fill="none" stroke="#020b2a" stroke-width="2"/>
-  <rect x="8" y="8" width="48" height="48" fill="url(#w)"/>
+  <rect x="8" y="8" width="48" height="48" fill="url(#afw)"/>
   <path d="M8 56V8h48" fill="none" stroke="#7a5530" stroke-width="1.5"/>
   <path d="M56 8v48H8" fill="none" stroke="#f1d9ae" stroke-width="1.5"/>
   <polygon points="28,13 31,13 19,51 15,51" fill="#8a5a2b"/>

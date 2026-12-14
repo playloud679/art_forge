@@ -2,7 +2,7 @@
 
 # ArtForge (`art_forge`)
 
-![version](https://img.shields.io/badge/version-0.17.3-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
+![version](https://img.shields.io/badge/version-0.17.4-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
 
 An open-source **clone of ArtCAM's 2D workflow**: a browser app for 2D vectors and CNC milling toolpaths, with the look and the way of working of ArtCAM, which Autodesk stopped selling in 2018. Builds to one self-contained `dist/index.html` that also runs from disk (`file://`).
 

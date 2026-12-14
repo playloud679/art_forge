@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.4] - 2026-12-14
+
+### Added
+- **Logo in the page** (`ui/shell`): the V-carved «A» and «ArtForge» at the top of the sidebar, right of the project name, linking to the GitHub repository; the same `docs/icon.svg` as the favicon (gradient ids now `afb`/`afw`).
+- **Docs/Test**: `ui/shell` doc updated; `VERSION`, `package.json`, README badge set to 0.17.4. Validation: `npm test` 190/190, `npm run build` ok; headless Chrome: logo and name shown beside «Untitled».
+
 ## [0.17.3] - 2026-12-14
 
 ### Changed
