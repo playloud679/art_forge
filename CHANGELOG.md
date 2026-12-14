@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.7] - 2026-12-14
+
+### Changed
+- **Name written art_forge** (`docs/logo.svg`, `index.html`): *art* — the artistic side — in an italic serif, brick red; `_forge` — the technical side, the underscore of a code identifier — in a bold monospace, navy; in the README wordmark and beside the project name.
+- **Docs/Test**: `ui/shell` doc updated; `VERSION`, `package.json`, README badge set to 0.17.7.
+
 ## [0.17.6] - 2026-12-14
 
 ### Removed
