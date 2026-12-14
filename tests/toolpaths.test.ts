@@ -85,7 +85,7 @@ test('manual tool change: pause (M5, M0, M3 at the new speed) between toolpaths 
   expect(lines).toContain('(TOOL T1 Flat D6 2F)')
   const at = lines.indexOf('M0')
   expect(lines.filter(l => l === 'M0')).toHaveLength(1)                       // one change only: same tool for the first two
-  expect(lines.slice(at - 3, at + 3)).toEqual(['G0Z5.000', 'M5', '(TOOL CHANGE: FIT T2 Flat D3 2F - ZERO Z - RESUME)', 'M0', 'S24000M3', 'G4P3'])
+  expect(lines.slice(at - 3, at + 3)).toEqual(['G0Z20.000', 'M5', '(TOOL CHANGE: FIT T2 Flat D3 2F - ZERO Z - RESUME)', 'M0', 'S24000M3', 'G4P3'])
   expect(toolChanges(plain, rt)).toEqual({ changes: 1, pauses: 1 })
   // a post with an automatic tool change keeps it, unless pause is asked for
   const atc = parseCon(readFileSync('src/postp/mach3_mm.con', 'utf8'))

@@ -5,6 +5,7 @@ import { expect, test } from 'vitest'
 import { DEFAULT_DWELL, isGcode, parseCon, runPost } from '../src/core/post'
 import { generate, PECK_CLEAR, rampFor } from '../src/core/toolpath'
 import { cutData, LIBRARY, LIGHT_FACTOR, materialById } from '../src/core/tools'
+import { jobOf, makeToolpath, toRuntime } from '../src/core/toolpaths'
 import type { OpParams, Shape } from '../src/core/types'
 
 const tool = (d: number, s: number): OpParams['tool'] => ({ name: `Flat Ø${d} 2F`, diameter: d, spindle: s, feed: 1000, plunge: 300 })
@@ -89,4 +90,22 @@ test('light machine: depth per pass and feed × LIGHT_FACTOR, and the deflection
   const dr = LIBRARY.find(x => x.name === 'Drill Ø5 2F')!, d1 = cutData(dr, mdf, mc), d2 = cutData(dr, mdf, { ...mc, light: true })
   expect(d2.feed).toBeCloseTo(d1.feed * LIGHT_FACTOR, -1)
   expect(d2.pass).toBeCloseTo(d1.pass * LIGHT_FACTOR, 1)
+})
+
+test('park height: [ZH] goes up to park Z (separate from safe Z) before the last move home and at a tool change', () => {
+  const def = makeToolpath([sq], P('profile-out')), defs = [def]
+  for (const f of GCODE_POSTS) {
+    const l = lines(runPost(post(f), toRuntime(defs), { fileName: 'j', ...jobOf(defs, { w: 100, h: 100, t: 18 }, 25) }))
+    const last = (re: RegExp) => l.reduce((at, x, i) => re.test(x) ? i : at, -1)
+    const home = last(/^G0X[-\d.]+Y[-\d.]+$/), up = last(/^G0Z[-\d.]+$/)
+    const k = post(f).units === 'INCH' ? 1 / 25.4 : 1
+    expect(home, f).toBeGreaterThan(l.length - 4)                                                        // the last move goes home
+    expect(up, f).toBeLessThan(home)                                                                     // after going up
+    expect(+l[up]!.slice(3), f).toBeCloseTo(25 * k, 3)                                                   // to the park height
+  }
+  // in machine coordinates: with Z 0 on the bed the park height is above the surface, thickness included
+  expect(jobOf(defs, { w: 100, h: 100, t: 18, z0: 'bottom' }, 25).parkZ).toBe(43)
+  expect(jobOf(defs, { w: 100, h: 100, t: 18 }, 2).parkZ).toBe(5)                                         // never below safe Z
+  // without a park height the post keeps the old meaning ([ZH] = safe Z)
+  expect(lines(runPost(post('gcode_mm'), toRuntime(defs), job)).slice(-4)[0]).toBe('G0Z5.000')
 })

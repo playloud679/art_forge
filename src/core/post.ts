@@ -49,8 +49,13 @@ export function parseCon(text: string): PostConfig {
  * `pause`: change tools by hand — stop and wait for the operator at every tool change, even when the post has a TOOLCHANGE block.
  * `dwell`: seconds to wait after the spindle starts (default DEFAULT_DWELL; 0 = no wait). Posts write it with `G4[DWELL]`
  * (`[DWELL]` = `P<seconds>`; a line using it is left out when the dwell is 0).
+ * `parkZ`: the home / park height, in machine coordinates, written as `[ZH]` (ArtCAM's home Z): the program goes up there at
+ * the start, before a tool change and before the last move home. Absent = `safeZ` (as before 0.22.0).
  */
-export interface PostJob { fileName: string; xSize: number; ySize: number; zMaterial: number; safeZ: number; pause?: boolean; dwell?: number }
+export interface PostJob { fileName: string; xSize: number; ySize: number; zMaterial: number; safeZ: number; pause?: boolean; dwell?: number; parkZ?: number }
+
+/** Park height above the material surface (mm): high enough to clear clamps and to reach the tool. */
+export const DEFAULT_PARK_Z = 20
 
 /** Seconds the spindle gets to reach its speed before the first cut and after every tool change. */
 export const DEFAULT_DWELL = 3
@@ -103,7 +108,7 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
     if (usedN) lineNo += cfg.lineInc
     return codes(withNo).replace(/ {2,}/g, ' ').trimEnd()
   }
-  const dwell = Math.max(0, job.dwell ?? DEFAULT_DWELL)
+  const dwell = Math.max(0, job.dwell ?? DEFAULT_DWELL), park = Math.max(job.safeZ, job.parkZ ?? job.safeZ)
   const emit = (tpl: string, vars: Record<string, number | string>) => { if (dwell > 0 || !tpl.includes('[DWELL]')) out.push(expand(tpl, vars)) }
 
   const first = paths[0]
@@ -112,7 +117,7 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
     S: tp.tool.spindle, F: tp.tool.feed * k, FP: tp.tool.plunge * k, FC: tp.tool.feed * k, T: tp.tool.number ?? 1,
     TOOLDESC: plain(`${tp.tool.name} D${tp.tool.diameter}`), TOOLPATHNAME: tp.name, FILENAME: job.fileName,
     XSIZE: job.xSize * k, YSIZE: job.ySize * k, ZMATERIAL: job.zMaterial * k, SZ: job.safeZ * k,
-    XH: (home?.x ?? 0) * k, YH: (home?.y ?? 0) * k, ZH: job.safeZ * k, DWELL: `P${+dwell.toFixed(2)}`,
+    XH: (home?.x ?? 0) * k, YH: (home?.y ?? 0) * k, ZH: park * k, DWELL: `P${+dwell.toFixed(2)}`,
   })
 
   // Manual tool change: with `job.pause`, or when the post has no TOOLCHANGE block (otherwise the change would be silently
@@ -131,11 +136,11 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
       if (manual) raw(`(TOOL ${toolLabel(tp)})`)
     } else if ((tp.tool.number ?? 1) !== (prev!.tool.number ?? 1)) {
       if (manual) {
-        // up to safe Z, spindle off, wait for the operator (cycle start resumes), spindle on at the new speed, let it spin up
+        // up to the park height, spindle off, wait for the operator (cycle start resumes), spindle on at the new speed, let it spin up
         const end = prev!.moves[prev!.moves.length - 1]
         const up = cfg.moves['RAPID_RATE_MOVE']
         delete last['Z']                                   // write Z even if already there: the operator's hands go near the tool
-        if (up && end) { const l = expand(up, { ...vars, X: end.x * k, Y: end.y * k, Z: job.safeZ * k }); if (l.trim() && l !== out[out.length - 1]) out.push(l) }
+        if (up && end) { const l = expand(up, { ...vars, X: end.x * k, Y: end.y * k, Z: park * k }); if (l.trim() && l !== out[out.length - 1]) out.push(l) }
         raw('M5')
         raw(`(TOOL CHANGE: FIT ${toolLabel(tp)} - ZERO Z - RESUME)`)
         raw('M0')

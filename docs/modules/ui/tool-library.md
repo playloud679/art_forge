@@ -9,7 +9,7 @@
 3. **Sizes** of that shape, each with spindle speed and feed computed by `core/tools.cutData` for the material and the machine (tooltip: plunge, depth per pass, the XY step at full cutting length and the estimated deflection; «⇣» marks values reduced to keep the deflection within 0.02 mm). A click calls `apply(tool, data)`; the current tool is highlighted.
 4. **The machine's limits** (min/max rpm, max feed) and **Frame** (`#mlight`: Rigid, or Light = `machine.light`, × 0.5 pass and feed) — the user's, remembered in `localStorage` `artforge.machine`.
 
-`loadMachine()` / `saveMachine(m)`: the machine profile (`core/tools.Machine`: limits, and `dwell` for the G-code) shared with the G-code section of `ui/paths-panel` and with `ui/api`; each field is read fresh before a change is saved, so the two panels never overwrite each other's fields.
+`loadMachine()` / `saveMachine(m)`: the machine profile (`core/tools.Machine`: limits, and `dwell` / `parkZ` for the G-code) shared with the G-code section of `ui/paths-panel` and with `ui/api`; each field is read fresh before a change is saved, so the two panels never overwrite each other's fields.
 
 Feeds are shown in the unit chosen in the panel (`ui/units`).
 

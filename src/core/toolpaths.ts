@@ -1,5 +1,6 @@
 // Docs: docs/modules/core/toolpath.md
 import { bboxOf, newId } from './ops'
+import { DEFAULT_PARK_Z } from './post'
 import { generate } from './toolpath'
 import type { Move, OpKind, OpParams, Page, Pt, Shape, Tool, Toolpath, ToolpathDef } from './types'
 
@@ -46,10 +47,13 @@ export function toRuntime(defs: ToolpathDef[], origin = { x: 0, y: 0, z: 0 }): T
   })
 }
 
-/** Size of the work area covered by the given toolpaths; material height = the page thickness when given, else the deepest cut; safe Z in machine coordinates. */
-export function jobOf(defs: ToolpathDef[], page?: Page) {
-  const b = bboxOf(defs.flatMap(d => d.source)), z = page ? originOf(page).z : 0
-  return { xSize: b ? b.x1 - b.x0 : 0, ySize: b ? b.y1 - b.y0 : 0, zMaterial: page ? page.t : Math.max(0, ...defs.map(d => d.params.depth)), safeZ: (defs[0]?.params.safeZ ?? 5) - z }
+/**
+ * Size of the work area covered by the given toolpaths; material height = the page thickness when given, else the deepest
+ * cut; safe Z and the park height (`park` mm above the surface, at least safe Z) in machine coordinates.
+ */
+export function jobOf(defs: ToolpathDef[], page?: Page, park = DEFAULT_PARK_Z) {
+  const b = bboxOf(defs.flatMap(d => d.source)), z = page ? originOf(page).z : 0, safe = defs[0]?.params.safeZ ?? 5
+  return { xSize: b ? b.x1 - b.x0 : 0, ySize: b ? b.y1 - b.y0 : 0, zMaterial: page ? page.t : Math.max(0, ...defs.map(d => d.params.depth)), safeZ: safe - z, parkZ: Math.max(park, safe) - z }
 }
 
 /** Cutting (feed + plunge) and rapid travel in mm along a list of moves. */

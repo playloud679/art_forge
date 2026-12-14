@@ -1,6 +1,6 @@
 // Docs: docs/modules/ui/paths-panel.md
 import type { Doc } from '../core/doc'
-import { DEFAULT_DWELL, isGcode, parseCon, runPost, toolChanges } from '../core/post'
+import { DEFAULT_DWELL, DEFAULT_PARK_Z, isGcode, parseCon, runPost, toolChanges } from '../core/post'
 import { KIND_LABEL, defaultName, jobOf, makeToolpath, movesOf, originOf, pathLengths, toRuntime } from '../core/toolpaths'
 import { icon } from './icons'
 import { DEFAULT_POST, addPost, isUserPost, postNames, postTexts, postsChanged, removePost } from './posts'
@@ -342,7 +342,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     ext = cfg.extension || 'nc'
     const rt = toRuntime(defs, originOf(doc.page))
     const pause = $<HTMLInputElement>('tppause').checked, m = loadMachine()
-    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs, doc.page), pause, dwell: m.dwell ?? DEFAULT_DWELL })
+    gcode = runPost(cfg, rt, { fileName: 'job', ...jobOf(defs, doc.page, m.parkZ ?? DEFAULT_PARK_Z), pause, dwell: m.dwell ?? DEFAULT_DWELL })
     $<HTMLTextAreaElement>('out').value = gcode
     const nt = new Set(rt.map(t => t.tool.number)).size, tc = toolChanges(cfg, rt, pause)
     const tcText = !tc.changes ? '' : tc.pauses ? ` · ${tc.pauses} ${tc.pauses === 1 ? 'pause' : 'pauses'} for tool change (M0)`
@@ -420,13 +420,15 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   $('tpdl').addEventListener('click', generateCode)
   $('tppause').addEventListener('change', () => { if (gcode) generateCode() })
   // machine settings of the G-code (remembered with the machine profile, in this browser)
-  const dwellIn = $<HTMLInputElement>('tpdwell')
-  dwellIn.value = String(loadMachine().dwell ?? DEFAULT_DWELL)
-  dwellIn.addEventListener('change', () => {
-    const v = parseFloat(dwellIn.value), m = loadMachine()
-    if (v >= 0) saveMachine({ ...m, dwell: v }); else dwellIn.value = String(m.dwell ?? DEFAULT_DWELL)
-    if (gcode) generateCode()
-  })
+  for (const [id, key, def] of [['tpdwell', 'dwell', DEFAULT_DWELL], ['tppark', 'parkZ', DEFAULT_PARK_Z]] as const) {
+    const el = $<HTMLInputElement>(id)
+    el.value = String(loadMachine()[key] ?? def)
+    el.addEventListener('change', () => {
+      const v = parseFloat(el.value), m = loadMachine()
+      if (v >= 0) saveMachine({ ...m, [key]: v }); else el.value = String(m[key] ?? def)
+      if (gcode) generateCode()
+    })
+  }
   $('dl').addEventListener('click', () => {
     if (!gcode) generateCode()
     if (!gcode) return

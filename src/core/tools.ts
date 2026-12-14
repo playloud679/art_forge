@@ -65,9 +65,9 @@ export function fluteLength(t: Pick<Tool, 'diameter'> & Partial<Pick<Tool, 'shap
 /**
  * What the spindle and the machine allow. `light`: a light, flexible frame (hobby routers of the 3018 class, aluminium
  * profile gantries): depth per pass and chip load are multiplied by LIGHT_FACTOR. `dwell`: seconds to wait after the
- * spindle starts (G-code, see core/post).
+ * spindle starts and `parkZ` the park height above the surface (G-code, see core/post).
  */
-export interface Machine { rpmMin: number; rpmMax: number; feedMax: number; light?: boolean; dwell?: number }
+export interface Machine { rpmMin: number; rpmMax: number; feedMax: number; light?: boolean; dwell?: number; parkZ?: number }
 export const DEFAULT_MACHINE: Machine = { rpmMin: 8000, rpmMax: 24000, feedMax: 6000 }
 /** Light machine: half the depth per pass and half the chip load (so half the feed at the same speed) of a rigid one. */
 export const LIGHT_FACTOR = 0.5

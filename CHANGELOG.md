@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-14
+
+### Added
+
+- G-code: a park height, separate from the safe Z (*G-code → Park Z*, default 20 mm above the surface, remembered with the machine; `artforge.gcode(post, ids, { parkZ })`). The program goes up there at the start, at a tool change and before the last move home, instead of travelling home 5 mm above the work. It is written by `[ZH]`, ArtCAM's home Z, so imported posts using `[ZH]` follow it too.
+
 ## [0.21.0] - 2026-12-14
 
 ### Added
