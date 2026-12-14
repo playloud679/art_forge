@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.6] - 2026-12-14
+
+### Removed
+- **The «A» logo** (`docs/icon.svg`, `docs/logo.svg`, `index.html`): gone from the page, the README wordmark and the favicon. The page and the README show the name only (*Art* italic serif red, *Forge* bold sans navy); the favicon is again the end mill carving a groove (from 0.17.2).
+- **Docs/Test**: `ui/shell` doc updated; `VERSION`, `package.json`, README badge set to 0.17.6.
+
 ## [0.17.5] - 2026-12-14
 
 ### Changed
