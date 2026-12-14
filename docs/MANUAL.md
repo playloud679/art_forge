@@ -1,6 +1,6 @@
 # art_forge user manual
 
-art_forge draws 2D vectors, turns them into milling toolpaths, simulates them and writes G-code for a 3-axis CNC router. It runs in a desktop browser: open the [online demo](https://playloud679.github.io/art_forge/) or `dist/index.html` from disk. Nothing is uploaded; projects stay on your computer.
+art_forge is a 2D CAD/CAM: it draws 2D vectors, turns them into milling toolpaths, simulates them and writes G-code for a 3-axis CNC router. It runs in a desktop browser: open the [online demo](https://playloud679.github.io/art_forge/) or `dist/index.html` from disk. Nothing is uploaded; projects stay on your computer.
 
 > **Alpha software.** Check every program before cutting: run it in the simulation, then on the machine in the air (Z raised, spindle off) before the first real cut.
 
