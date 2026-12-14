@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Notes
+
+- Default post-processor (review of 2026-12-14): the default is already `gcode_arc_mm`. Despite its name it writes no G2/G3: "arc" refers only to the `G17` (XY arc plane) in its header. No bundled post writes arcs, because toolpaths are made of straight segments (offsets and curves are flattened before the post); `runPost` has no arc moves. Writing arcs would need arc fitting of the toolpaths, a new feature, so the default stays as it is. The name is kept because scripts call `artforge.gcode('gcode_arc_mm')`.
+
 ## [0.23.1] - 2026-12-15
 
 ### Fixed
