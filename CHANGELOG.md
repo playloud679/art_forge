@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-14
+
+### Changed
+
+- The art_forge name is shown once, large, at the top of the sidebar on every tab (it replaces the old «ArtForge» heading of the Project tab and the small name beside the file name).
+- The left drawing toolbar appears only in the Assistant tab; Project and Toolpaths give its space to the drawing.
+
 ## [0.18.0] - 2026-12-14
 
 ### Added

@@ -64,6 +64,7 @@ ed.onTool('select')
 document.querySelectorAll<HTMLButtonElement>('#tabs button[data-t]').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll<HTMLElement>('#tabs button[data-t]').forEach(x => x.classList.toggle('on', x === b))
   document.querySelectorAll<HTMLElement>('.tab').forEach(t => { t.hidden = t.dataset.tab !== b.dataset.t })
+  document.body.classList.toggle('notools', b.dataset.t !== 'assist'); dispatchEvent(new Event('resize'))   // drawing toolbar only in the Assistant
   if (b.dataset.t !== 'assist' && ed.tool !== 'select') ed.setTool('select')   // leaving the Assistant releases its drawing/editing tool
 }))
 // accordion: in a [data-acc] container opening a section closes its sibling sections (those marked .keep stay as they are)
