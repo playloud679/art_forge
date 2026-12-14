@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-14
+
+### Added
+
+- Profiles: *Overcut (mm)*, saved with the project, shown when the depth reaches the material thickness, cuts that much deeper into the spoilboard so a through cut leaves no skin; tabs keep the same height above the bottom of the part. Default 0 (no change); also `overcut` in `artforge.toolpath()`.
+
 ## [0.22.0] - 2026-12-14
 
 ### Added

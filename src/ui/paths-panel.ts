@@ -169,11 +169,16 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
   }, () => ({ name: val('tooln'), shape: toolMeta.shape, depth: num('depth') }))
   $('depth').addEventListener('input', () => lib.render())   // the stickout follows the depth
   /** The depth warnings shown live under the depth fields, before the toolpath is made. */
-  const warnDepth = () => { $('depthwarn').textContent = deep(params()).replace(/^ · /, '').replace(/ · /g, '\n') }
+  const warnDepth = () => {
+    // overcut: only for a profile that cuts through the material (depth ≥ thickness)
+    $('lover').hidden = !(val('kind').startsWith('profile') && num('depth') >= doc.page.t)
+    $('depthwarn').textContent = deep(params()).replace(/^ · /, '').replace(/ · /g, '\n')
+  }
   for (const id of ['depth', 'dia']) $(id).addEventListener('input', warnDepth)
   grid.addEventListener('click', () => warnDepth())        // the kind decides whether the warning applies
   $('tlopen').addEventListener('click', () => { lib.toggle(); $('tlopen').setAttribute('aria-pressed', String(!$('tlib').hidden)); $('tlopen').classList.toggle('on', !$('tlib').hidden) })
-  doc.onChange(lib.render)    // the material may have changed (it is part of the project)
+  doc.onChange(lib.render)
+  doc.onChange(warnDepth)     // the thickness decides whether a profile cuts through (overcut)    // the material may have changed (it is part of the project)
 
   // ---- feed unit: the form shows mm/s or mm/min, toolpaths keep mm/min ----
   const funit = $<HTMLSelectElement>('funit')
@@ -203,6 +208,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
       allowance: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && num('allow') > 0 ? num('allow') : undefined,
       finishDir: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && val('fdir') ? val('fdir') as 'climb' | 'conv' : undefined,
       springPass: k !== 'drill' && k !== 'profile-on' && k !== 'vcarve' && $<HTMLInputElement>('spring').checked ? true : undefined,
+      ...(!$('lover').hidden && num('overcut') > 0 ? { overcut: num('overcut') } : {}),
       ...(k.startsWith('profile') && Math.floor(num('tabn')) >= 1 ? { tabs: Math.floor(num('tabn')), tabWidth: num('tabw'), tabHeight: num('tabh') } : {}),
     }
   }
@@ -227,7 +233,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     toolMeta = { shape: p.tool.shape, flutes: p.tool.flutes, angle: p.tool.angle }
     $<HTMLSelectElement>('multi').value = p.multi ?? 'auto'; picked = p.areas ? [...p.areas] : null; setKind(p.kind)
     setFeeds(p.tool.feed, p.tool.plunge)
-    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabn', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2], ['allow', p.allowance ?? 0], ['vang', p.vAngle ?? 60], ['vstep', p.vStep ?? 0.1]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
+    for (const [id, v] of [['dia', p.tool.diameter], ['rpm', p.tool.spindle], ['depth', p.depth], ['pass', p.passDepth], ['safe', p.safeZ], ['step', p.stepover * 100], ['ramp', p.ramp ?? 0], ['tabn', p.tabs ?? 0], ['tabw', p.tabWidth ?? 6], ['tabh', p.tabHeight ?? 2], ['overcut', p.overcut ?? 0], ['allow', p.allowance ?? 0], ['vang', p.vAngle ?? 60], ['vstep', p.vStep ?? 0.1]] as const) $<HTMLInputElement>(id).value = String(+v.toFixed(4))
     showTabs(); warnDepth()
     $<HTMLSelectElement>('strat').value = p.strategy ?? 'z'; $<HTMLInputElement>('xystep').value = String(p.xyStep ?? 1); $<HTMLInputElement>('flen').value = p.tool.fluteLen ? String(p.tool.fluteLen) : ''; showXY()
     $<HTMLSelectElement>('dir').value = p.dir ?? 'climb'; $<HTMLSelectElement>('fdir').value = p.finishDir ?? ''; $<HTMLInputElement>('spring').checked = !!p.springPass

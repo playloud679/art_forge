@@ -109,3 +109,18 @@ test('park height: [ZH] goes up to park Z (separate from safe Z) before the last
   // without a park height the post keeps the old meaning ([ZH] = safe Z)
   expect(lines(runPost(post('gcode_mm'), toRuntime(defs), job)).slice(-4)[0]).toBe('G0Z5.000')
 })
+
+test('overcut: a through profile goes overcut mm deeper, tabs stay at the same height above the bottom of the part', () => {
+  const base: OpParams = { ...P('profile-out'), depth: 18, passDepth: 6, tabs: 4, tabWidth: 6, tabHeight: 2 }
+  const minZ = (o: OpParams) => Math.min(...generate([sq], o).moves.map(q => q.z))
+  // the Z the tool holds over the tabs: the highest Z of the feeds of the last (deepest) pass
+  const tabTops = (o: OpParams) => { const m = generate([sq], o).moves, deep = Math.min(...m.map(q => q.z)); const last = m.slice(m.findIndex(q => q.z === deep)); return [...new Set(last.filter(q => q.kind === 'feed' && q.z > deep).map(q => +q.z.toFixed(6)))] }
+  expect(minZ(base)).toBeCloseTo(-18)
+  expect(generate([sq], { ...base, overcut: 0 }).moves).toEqual(generate([sq], base).moves)        // default 0: unchanged
+  const oc = { ...base, overcut: 0.5 }
+  expect(minZ(oc)).toBeCloseTo(-18.5)                                                             // into the spoilboard
+  expect(tabTops(base)).toEqual([-16])
+  expect(tabTops(oc)).toEqual([-16])                                                              // still 2 mm above the bottom (-18)
+  // pockets ignore it: they never cut through
+  expect(minZ({ ...P('pocket'), overcut: 1 })).toBeCloseTo(-6)
+})

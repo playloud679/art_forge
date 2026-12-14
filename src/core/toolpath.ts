@@ -287,7 +287,9 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
   const xy = p.strategy === 'xy' && (p.kind === 'pocket' || p.kind === 'profile-out' || p.kind === 'profile-in')
   const step = Math.min(r, Math.max(0.01, p.xyStep ?? 0.1 * p.tool.diameter)), rt = Math.max(TROCH_R * p.tool.diameter, step)
   const ccw = p.dir !== 'conv'
-  const layers = xy ? depthLevels(p.depth, fluteLength(p.tool)) : []
+  // profiles may go `overcut` mm below the depth (through cuts into the spoilboard); tabs keep their height above `depth`
+  const total = p.depth + (p.kind.startsWith('profile') ? Math.max(0, p.overcut ?? 0) : 0)
+  const layers = xy ? depthLevels(total, fluteLength(p.tool)) : []
   const pitch = Math.max(0.05, Math.min(p.passDepth, fluteLength(p.tool)))
   const up = () => { const l = moves[moves.length - 1]; if (l && l.z !== p.safeZ) moves.push({ kind: 'rapid', x: l.x, y: l.y, z: p.safeZ }) }
   /** Up to safe Z, over c + (rt, 0), down to zTop, then the helix down to z: a hole 2·rt wider than the tool, around c. */
@@ -296,7 +298,7 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
     moves.push({ kind: 'rapid', x: c.x + rt, y: c.y, z: p.safeZ }, { kind: 'plunge', x: c.x + rt, y: c.y, z: zTop }, ...helixMoves(c, rt, zTop, z, pitch, ccw))
   }
   const closed = shapes.filter(s => s.closed && s.pts.length >= 3).map(s => s.pts)
-  const levels = depthLevels(p.depth, p.passDepth)
+  const levels = depthLevels(total, p.passDepth)
   const mode = effectiveMulti(p, closed)
   // the area(s) to work on: each figure separately, or the combination of all of them
   let areas: Poly[][]
@@ -445,7 +447,7 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
         if (src === k && ring.length > 1) moves.push(...ringMoves(ring, z, p, c, { zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0, tabs: roughTabs[ri]!, tabZ }))
       }))
       for (let n = 0; n < laps; n++) finish.forEach(({ ring, closed: c, src }, ri) => {
-        if (src === k && ring.length > 1) moves.push(...ringMoves(ring, -p.depth, p, c, { ...NO_EXTRAS, tabs: finTabs[ri]!, tabZ }))
+        if (src === k && ring.length > 1) moves.push(...ringMoves(ring, -total, p, c, { ...NO_EXTRAS, tabs: finTabs[ri]!, tabZ }))
       })
     }, at, (k, rest) => rest.some(j => j !== k && inside(j, k)))
   }

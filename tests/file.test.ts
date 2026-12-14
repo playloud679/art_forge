@@ -90,6 +90,14 @@ test('ramp and tabs survive save/open; older files without them read as plunge a
   expect([q.ramp, q.tabs, q.tabWidth, q.tabHeight]).toEqual([undefined, undefined, undefined, undefined])
 })
 
+test('overcut survives save/open; older files without it read as none', () => {
+  const d = new Doc()
+  d.addToolpath(makeToolpath([box(0, 0, 50, 30)], { ...P, kind: 'profile-out', overcut: 0.5 }))
+  expect(parseProject(d.toFileText()).toolpaths[0]!.params.overcut).toBe(0.5)
+  const old = JSON.parse(d.toFileText()); delete old.toolpaths[0].params.overcut
+  expect(parseProject(JSON.stringify(old)).toolpaths[0]!.params.overcut).toBeUndefined()
+})
+
 test('material thickness: files without it (before 0.6.0) open with the default', () => {
   const p = parseProject(JSON.stringify({ format: 'art_forge', version: 1, page: { w: 100, h: 50 }, shapes: [] }))
   expect(p.page).toEqual({ w: 100, h: 50, t: DEFAULT_T })

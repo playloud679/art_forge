@@ -90,6 +90,7 @@ While drawing you can type the values: Tab moves between fields, Enter confirms,
   - It proposes starting values, reduced further where the cutter would deflect too much. Try them and adjust.
   ![The tool library: cutter shape, material, starting speeds and feeds, machine limits](manual/library.png)
 - **Depth:** *Total*, *Pass* (each layer) and *Safe Z* (height for rapid moves).
+- **Overcut:** appears for a profile whose depth reaches the material thickness (a through cut). The tool goes this much deeper, into the spoilboard, so no thin skin is left under the part. Default 0. Tabs keep their height above the bottom of the part.
 - **Strategy XY** (trochoidal): for pockets and profiles in hard material. The tool enters with a helix and advances in small circles.
 - **Cutting options:**
   - direction (climb or conventional) and allowance with its finishing direction;

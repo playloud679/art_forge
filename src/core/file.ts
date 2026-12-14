@@ -59,6 +59,8 @@ function cleanParams(o: any): OpParams {
     areas: Array.isArray(o?.areas) ? o.areas.filter((i: unknown) => Number.isInteger(i) && (i as number) >= 0) : undefined,
     // ramp and tabs: optional, absent in files written before 0.4.0 (= plunge, no tabs)
     ramp: opt(o?.ramp), tabs: Number.isInteger(o?.tabs) && o.tabs > 0 ? o.tabs : undefined, tabWidth: opt(o?.tabWidth), tabHeight: opt(o?.tabHeight),
+    // overcut below the depth (0.23.0): optional, absent before (= exactly the depth)
+    overcut: opt(o?.overcut),
     // direction and allowance: optional, absent before 0.8.0 (= climb, no allowance)
     dir: o?.dir === 'conv' ? 'conv' : undefined, allowance: opt(o?.allowance),
     finishDir: o?.finishDir === 'conv' || o?.finishDir === 'climb' ? o.finishDir : undefined, springPass: o?.springPass === true ? true : undefined,

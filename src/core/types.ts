@@ -42,8 +42,10 @@ export interface OpParams {
   tabs?: number
   /** Width in mm of the material bridge left by each tab (the tool lifts over width + diameter). */
   tabWidth?: number
-  /** Height in mm of the tabs above the final depth; only passes deeper than the tab top lift over them. */
+  /** Height in mm of the tabs above the final depth (the bottom of the part, overcut excluded); only passes deeper than the tab top lift over them. */
   tabHeight?: number
+  /** Profiles: mm cut below `depth` into the spoilboard, so a through cut leaves no skin; tabs stay `tabHeight` above `depth`. 0 or absent = none. */
+  overcut?: number
   /** Cutting direction for a spindle turning clockwise: climb (default) keeps the wall on the right of the travel, conventional on the left. Profiles on the line follow the drawing. */
   dir?: 'climb' | 'conv'
   /** Side allowance in mm (profiles out/in and pockets): roughing stays this far from the wall, then one finishing lap at full depth cuts it. */
