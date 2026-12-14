@@ -38,6 +38,6 @@ Source-to-doc map (GOLDEN_STD §0). Read the module doc before the source.
 | text-panel | `text-panel.ts` | [ui/text-panel](modules/ui/text-panel.md) |
 | view3d | `view3d.ts` | [ui/view3d](modules/ui/view3d.md) |
 | project | `project.ts` | [ui/project](modules/ui/project.md) |
-| api | `api.ts`, `posts.ts` | [ui/api](modules/ui/api.md) |
+| api | `api.ts`, `args.ts`, `posts.ts` | [ui/api](modules/ui/api.md) |
 
 Tests are `tests/<name>.test.ts`; run all with `npm test`.

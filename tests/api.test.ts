@@ -1,0 +1,118 @@
+// window.artforge mounted on a Doc in Node: argument checks, the document unchanged after an error, the documented examples.
+// Docs: docs/modules/ui/api.md
+import { readFileSync } from 'node:fs'
+import { beforeEach, expect, test, vi } from 'vitest'
+
+const store = new Map<string, string>()
+vi.stubGlobal('window', {})
+vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) })
+const { Doc } = await import('../src/core/doc')
+const { API_OPTIONS, mountApi } = await import('../src/ui/api')
+const { nearest } = await import('../src/ui/args')
+
+let doc: InstanceType<typeof Doc>, af: ReturnType<typeof mountApi>
+beforeEach(() => { store.clear(); doc = new Doc(); af = mountApi(doc, { afterPage: () => {}, fit: () => {} }) })
+const err = (f: () => unknown) => { try { f() } catch (e) { return (e as Error).message } return 'no error' }
+const tp = { kind: 'pocket', tool: 'Flat Ø6 2F', depth: 8 } as const
+
+test('the repro: circle() with cx/cy fails at once and suggests "x"', () => {
+  af.page({ w: 200, h: 150, t: 18, mat: 'mdf' })
+  expect(err(() => af.circle({ cx: 50, cy: 50, r: 15 } as never))).toBe('artforge: unknown option "cx" for circle(); valid: x, y, r. Did you mean "x"?')
+  expect(doc.shapes).toEqual([])
+})
+
+test('unknown options are refused by every call that takes an options object, with the valid names', () => {
+  af.rect({ x: 0, y: 0, w: 50, h: 40 })
+  const calls: Record<string, (o: object) => unknown> = {
+    rect: o => af.rect(o as never), circle: o => af.circle(o as never), ellipse: o => af.ellipse(o as never),
+    polygon: o => af.polygon(o as never), star: o => af.star(o as never), machine: o => af.machine(o as never),
+    gcode: o => af.gcode(undefined, undefined, o as never), toolpath: o => af.toolpath(o as never), page: o => af.page(o as never),
+    tool: o => af.cutData(o as never),
+  }
+  for (const [fn, f] of Object.entries(calls)) expect(err(() => f({ bogus: 1 })), fn).toMatch(/^artforge: unknown option "bogus" for \w+\(\)( "tool")?; valid: /)
+  for (const fn of Object.keys(API_OPTIONS)) expect(Object.keys(calls), fn).toContain(fn)
+  expect(err(() => af.rect({ x: 0, y: 0, width: 5, h: 5 } as never))).toMatch(/Did you mean "w"\?|missing/)
+  expect(err(() => af.toolpath({ ...tp, dpth: 3 } as never))).toMatch(/unknown option "dpth" for toolpath\(\); valid: kind, depth, tool, .*Did you mean "depth"\?$/)
+  expect(err(() => af.circle({ x: 1, y: 1, radius: 3 } as never))).toMatch(/Did you mean "r"\?$/)
+  expect(err(() => af.machine({ rpmmax: 1 } as never))).toMatch(/Did you mean "rpmMax"\?$/)
+  expect(nearest('zzz', ['x', 'y', 'r'])).toBeUndefined()
+})
+
+test('missing required options are named', () => {
+  expect(err(() => af.circle({ x: 1, y: 1 } as never))).toBe('artforge: missing required option "r" for circle().')
+  expect(err(() => af.rect({ x: 1, y: 1, w: 3 } as never))).toBe('artforge: missing required option "h" for rect().')
+  expect(err(() => af.toolpath({ kind: 'pocket', tool: 'Flat Ø6 2F' } as never))).toBe('artforge: missing required option "depth" for toolpath().')
+  expect(err(() => af.cutData({ diameter: 6 } as never))).toBe('artforge: missing required option "name" for cutData() "tool".')
+  expect(err(() => af.circle(undefined as never))).toBe('artforge: circle() takes an options object, got undefined.')
+})
+
+test('numbers must be finite, and positive where it matters, with the name and the value in the message', () => {
+  expect(err(() => af.circle({ x: NaN, y: 0, r: 5 }))).toBe('artforge: circle(): "x" must be a finite number, got NaN.')
+  expect(err(() => af.circle({ x: 0, y: Infinity, r: 5 }))).toBe('artforge: circle(): "y" must be a finite number, got Infinity.')
+  expect(err(() => af.circle({ x: 0, y: 0, r: -5 }))).toBe('artforge: circle(): "r" must be a number > 0, got -5.')
+  expect(err(() => af.circle({ x: 0, y: 0, r: '5' as never }))).toBe('artforge: circle(): "r" must be a number > 0, got "5".')
+  expect(err(() => af.rect({ x: 0, y: 0, w: 0, h: 5 }))).toMatch(/"w" must be a number > 0, got 0/)
+  expect(err(() => af.polygon({ x: 0, y: 0, r: 5, n: 2 }))).toMatch(/"n" must be a whole number >= 3, got 2/)
+  expect(err(() => af.page({ t: -18 }))).toMatch(/page\(\): "t" must be a number > 0, got -18/)
+  af.rect({ x: 0, y: 0, w: 50, h: 40 })
+  expect(err(() => af.toolpath({ ...tp, depth: Infinity }))).toMatch(/"depth" must be a number > 0, got Infinity/)
+  expect(err(() => af.toolpath({ ...tp, tabs: 1.5 }))).toMatch(/"tabs" must be a whole number >= 0, got 1.5/)
+  expect(err(() => af.toolpath({ ...tp, vAngle: 200 }))).toMatch(/"vAngle" must be below 180, got 200/)
+  expect(err(() => af.cutData({ name: 'x', diameter: -6 } as never))).toMatch(/cutData\(\) "tool": "diameter" must be a number > 0, got -6/)
+  expect(err(() => af.move([doc.shapes[0]!.id], NaN, 0))).toMatch(/move\(\): "dx" must be a finite number, got NaN/)
+  expect(err(() => af.offset(doc.shapes[0]!.id, -2))).toMatch(/offset\(\): "dist" must be a number > 0, got -2/)
+  expect(err(() => af.polyline([[0, 0], [NaN, 1]]))).toMatch(/polyline\(\): "pts" must be an array of at least 2 points/)
+  expect(err(() => af.arc({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0.5 } as never))).toMatch(/arc\(\): "onArc" must be a point/)
+  expect(err(() => af.machine({ rpmMin: 30000 }))).toMatch(/"rpmMin" \(30000\) must not be above "rpmMax" \(24000\)/)
+  expect(err(() => af.gcode(undefined, undefined, { dwell: -1 }))).toMatch(/gcode\(\): "dwell" must be a number >= 0, got -1/)
+})
+
+test('kind, material, post-processor and tool names are checked against their lists', () => {
+  af.rect({ x: 0, y: 0, w: 50, h: 40 })
+  expect(err(() => af.toolpath({ ...tp, kind: 'pockt' as never }))).toBe('artforge: toolpath(): "kind" must be one of profile-out, profile-in, profile-on, pocket, drill, vcarve, got "pockt". Did you mean "pocket"?')
+  expect(err(() => af.toolpath({ ...tp, tool: 'Flat 6mm' }))).toMatch(/^artforge: toolpath\(\): unknown tool "Flat 6mm"; valid: Flat Ø1 2F, .*V-bit/)
+  expect(err(() => af.toolpath({ ...tp, material: 'oak' }))).toMatch(/unknown material "oak"; valid: .*mdf/)
+  expect(err(() => af.page({ mat: 'mfd' }))).toMatch(/page\(\): unknown material "mfd"; valid: .*Did you mean "mdf"\?$/)
+  expect(err(() => af.cutData('Flat Ø6 2F', 'plywod'))).toMatch(/Did you mean "plywood"\?$/)
+  expect(err(() => af.tools('vbt' as never))).toMatch(/must be one of flat, ball, vbit, drill, got "vbt". Did you mean "vbit"\?$/)
+  expect(err(() => af.boolean(doc.shapes[0]!.id, 'unoin' as never))).toMatch(/Did you mean "union"\?$/)
+  af.toolpath(tp)
+  expect(err(() => af.gcode('gcode_mn'))).toBe('artforge: gcode(): unknown post-processor "gcode_mn"; valid: gcode_g17_mm, gcode_inch, gcode_mm, grbl_mm, hpgl, mach3_mm. Did you mean "gcode_mm"?')
+  expect(err(() => af.removePost('nope'))).toMatch(/removePost\(\): unknown post-processor "nope"/)
+  expect(af.toolpath({ ...tp, tool: 'flat ø6 2f' }).tool).toBe('Flat Ø6 2F')        // library names: any case, as before
+})
+
+test('shapes and other ids: one id or an array; a missing one is named', () => {
+  const [a] = af.rect({ x: 0, y: 0, w: 50, h: 40 }), [b] = af.circle({ x: 100, y: 50, r: 20 })
+  expect(err(() => af.toolpath({ ...tp, shapes: [a!, 999] }))).toBe(`artforge: toolpath(): no vector with id 999 (vectors: ${a}, ${b}).`)
+  expect(err(() => af.toolpath({ ...tp, shapes: 'all' as never }))).toMatch(/"shapes" must be an id or an array of ids, got "all"/)
+  expect(af.toolpath({ ...tp, shapes: b as never }).moves).toBeGreaterThan(0)           // a single id
+  expect(err(() => af.move([a!, 7777], 1, 1))).toMatch(/move\(\): no vector with id 7777/)
+  expect(err(() => af.gcode('gcode_mm', [4242]))).toMatch(/gcode\(\): no toolpath with id 4242 \(toolpaths: \d+\)/)
+  expect(err(() => af.moves(4242))).toMatch(/moves\(\): no toolpath with id 4242/)
+  expect(err(() => af.removeToolpaths([4242]))).toMatch(/removeToolpaths\(\): no toolpath with id 4242/)
+  expect(err(() => af.select([a!, 5]))).toMatch(/select\(\): no vector with id 5 /)
+})
+
+/** Fenced ```js blocks of a Markdown file that call artforge. */
+const blocks = (file: string) => [...readFileSync(file, 'utf8').matchAll(/```js\n([\s\S]*?)```/g)].map(m => m[1]!).filter(b => b.includes('artforge.'))
+/** Run a documented example: a line ending in `// throws: <message>` must throw an error starting with that message. */
+function runExample(code: string) {
+  const run = (src: string) => new Function('artforge', src)(af)
+  if (!code.includes('// throws:')) return run(code)
+  af.rect({ x: 10, y: 10, w: 50, h: 40 })
+  for (const line of code.trim().split('\n')) {
+    const [stmt, msg] = line.split('// throws: ')
+    if (msg) { const e = err(() => run(stmt!)); expect(e.startsWith(msg.trim()), `${stmt}\n${e}`).toBe(true) }
+    else run(stmt!)
+  }
+}
+
+test('the examples of the README and of docs/modules/ui/api.md run as written', () => {
+  const all = [...blocks('README.md'), ...blocks('docs/modules/ui/api.md')]
+  expect(all.length).toBeGreaterThanOrEqual(3)
+  for (const code of all) { doc = new Doc(); af = mountApi(doc, { afterPage: () => {}, fit: () => {} }); runExample(code) }
+  // the README example ends with G-code
+  doc = new Doc(); af = mountApi(doc, { afterPage: () => {}, fit: () => {} })
+  expect(new Function('artforge', blocks('README.md')[0]! + '\nreturn nc')(af)).toMatch(/^G21G90\r?\n/)
+})

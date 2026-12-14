@@ -12,10 +12,36 @@ import { rampFor } from '../core/toolpath'
 import { jobOf, makeToolpath, movesOf, originOf, pathLengths, sortOps, toRuntime } from '../core/toolpaths'
 import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById, type Machine } from '../core/tools'
 import type { OpParams, Page, Pt, Shape, Tool, ToolpathDef } from '../core/types'
+import { KINDS, MULTI } from '../core/file'
+import { arg, check, fail, oneOf, type Spec } from './args'
 import { simPaths } from './paths-panel'
 import { loadMachine, resetMachine, saveMachine } from './tool-library'
 import { addPost, postFile, postNames, postTexts, removePost } from './posts'
 import { version } from '../../package.json'
+
+// ---- what each call accepts (see ui/args: 'name!' = required) ----
+const POINT: Spec = { 'x!': 'num', 'y!': 'num' }
+const ORIGINS = ['bl', 'br', 'tl', 'tr', 'c'] as const
+const SHAPES = ['flat', 'ball', 'vbit', 'drill'] as const
+const DIRS = ['climb', 'conv'] as const
+const SPEC = {
+  rect: { ...POINT, 'w!': 'pos', 'h!': 'pos', radius: 'nonneg', angle: 'num' },
+  circle: { ...POINT, 'r!': 'pos' },
+  ellipse: { ...POINT, 'w!': 'pos', 'h!': 'pos', angle: 'num' },
+  polygon: { ...POINT, 'r!': 'pos', 'n!': 'int3', angle: 'num' },
+  star: { ...POINT, 'r!': 'pos', 'ri!': 'pos', 'n!': 'int2', angle: 'num' },
+  tool: { 'name!': 'str', 'diameter!': 'pos', spindle: 'pos', feed: 'pos', plunge: 'pos', number: 'int1', shape: SHAPES, flutes: 'int1', angle: 'pos', fluteLen: 'pos' },
+  machine: { rpmMin: 'nonneg', rpmMax: 'pos', feedMax: 'pos', light: 'bool', dwell: 'nonneg', parkZ: 'nonneg' },
+  gcode: { pause: 'bool', dwell: 'nonneg', parkZ: 'nonneg' },
+  toolpath: {
+    'kind!': KINDS, 'depth!': 'pos', 'tool!': 'any', shapes: 'ids', name: 'str', material: 'str', stickout: 'pos',
+    spindle: 'pos', feed: 'pos', plunge: 'pos', passDepth: 'pos', stepover: 'pos', safeZ: 'pos', multi: MULTI,
+    ramp: 'nonneg', tabs: 'int0', tabWidth: 'nonneg', tabHeight: 'nonneg', overcut: 'nonneg', dir: DIRS, allowance: 'nonneg',
+    finishDir: DIRS, springPass: 'bool', vAngle: 'pos', vStep: 'pos', strategy: ['z', 'xy'], xyStep: 'pos',
+  },
+} satisfies Record<string, Spec>
+/** Every call's options, for the docs and the tests: name → [option, rule] in order ('!' = required). */
+export const API_OPTIONS = SPEC
 
 /** What `toolpath()` takes: the kind, the vectors (ids, default all), a library tool name or a full Tool, the depth; the rest is optional. */
 export type ToolpathOpts = Partial<Omit<OpParams, 'tool'>> & {
@@ -27,20 +53,41 @@ export type ToolpathOpts = Partial<Omit<OpParams, 'tool'>> & {
 /** Mount `window.artforge`. `afterPage` refreshes the page inputs after `page()` / `load()`; `fit` zooms to the drawing. */
 export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => void }) {
   const commit = <T>(f: () => T): T => { doc.checkpoint(); const r = f(); doc.emit(); return r }
-  const fail = (m: string): never => { throw new Error('artforge: ' + m) }
-  const byIds = (ids?: number[]) => {
-    if (!ids) return doc.shapes
-    const out = ids.map(id => doc.shapes.find(s => s.id === id) ?? fail(`no vector with id ${id}`))
-    return out
+  const list = (ids: number[]) => ids.length > 12 ? ids.slice(0, 12).join(', ') + ', …' : ids.join(', ') || 'none'
+  /** The vectors with the given ids (one id or an array; absent = all), checked: each must exist. */
+  const byIds = (fn: string, ids: number | number[] | undefined, name = 'ids') => {
+    if (ids === undefined) return doc.shapes
+    arg(fn, name, ids, 'ids')
+    return (Array.isArray(ids) ? ids : [ids]).map(id => doc.shapes.find(s => s.id === id)
+      ?? fail(`${fn}(): no vector with id ${id} (vectors: ${list(doc.shapes.map(s => s.id))}).`))
+  }
+  const idList = (fn: string, ids: number | number[]) => byIds(fn, ids).map(s => s.id)
+  /** The toolpaths with the given ids (absent = all), checked like byIds. */
+  const byTpIds = (fn: string, ids: number | number[] | undefined) => {
+    if (ids === undefined) return doc.toolpaths
+    arg(fn, 'ids', ids, 'ids')
+    return (Array.isArray(ids) ? ids : [ids]).map(id => doc.toolpaths.find(t => t.id === id)
+      ?? fail(`${fn}(): no toolpath with id ${id} (toolpaths: ${list(doc.toolpaths.map(t => t.id))}).`))
+  }
+  const material = (fn: string, id: string | undefined) => {
+    if (id === undefined) return materialById(doc.page.mat)
+    arg(fn, 'material', id, 'str')
+    return MATERIALS.find(m => m.id === id) ?? oneOf(fn, 'material', id, MATERIALS.map(m => m.id))
   }
   /** Replace the given vectors with `next` (same place in the list), select the result and return its ids. */
   const swap = (ids: number[], next: Shape[]) => commit(() => { doc.selection = [...ids]; doc.replaceSelected(next); return next.map(s => s.id) })
   const draw = (ss: Shape[]) => commit(() => { doc.add(ss); return ss.map(s => s.id) })
   const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 
-  const findTool = (t: string | Tool): Tool => typeof t !== 'string' ? { ...t }
-    : { ...(LIBRARY.find(x => x.name.toLowerCase() === t.toLowerCase()) ?? fail(`unknown tool "${t}" (see tools())`)) }
-  const findPost = (name?: string) => postFile(name) ?? fail(`unknown post-processor "${name}" (see posts())`)
+  /** A library tool by name (any case), or a full Tool object, checked. */
+  const findTool = (fn: string, t: unknown): Tool => {
+    if (typeof t !== 'string') return { spindle: 0, feed: 0, plunge: 0, ...check<Partial<Tool>>(`${fn}() "tool"`, t, SPEC.tool) } as Tool
+    return { ...(LIBRARY.find(x => x.name.toLowerCase() === t.toLowerCase()) ?? oneOf(fn, 'tool', t, LIBRARY.map(x => x.name))) }
+  }
+  const findPost = (fn: string, name?: string) => {
+    if (name !== undefined) arg(fn, 'post', name, 'str')
+    return postFile(name) ?? oneOf(fn, 'post-processor', name, postNames().map(n => n.replace(/\.con$/i, '')))
+  }
   const summary = (d: ToolpathDef) => {
     const m = movesOf(d)
     return { id: d.id, name: d.name, kind: d.params.kind, tool: d.params.tool.name, depth: d.params.depth, passDepth: d.params.passDepth,
@@ -52,8 +99,9 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     version,
     /** The page (work area and material); with an argument, change it first. */
     page(p?: Partial<Page>): Page {
-      if (p) {
-        if (p.mat !== undefined && !MATERIALS.some(m => m.id === p.mat)) fail(`unknown material "${p.mat}" (see materials())`)
+      if (p !== undefined) {
+        check('page', p, { w: 'pos', h: 'pos', t: 'pos', mat: 'str', xy: ORIGINS, z0: ['top', 'bottom'] })
+        if (p.mat !== undefined) material('page', p.mat)
         commit(() => { doc.page = { ...doc.page, ...p } }); hooks.afterPage()
       }
       return copy(doc.page)
@@ -61,43 +109,84 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     /** Remove every vector and toolpath (undoable). */
     clear() { commit(() => { doc.shapes = []; doc.selection = []; doc.toolpaths = []; doc.tpSel = [] }) },
     shapes: (): Shape[] => copy(doc.shapes),
-    select(ids: number[]) { byIds(ids); doc.selection = [...ids]; doc.emit() },
-    remove(ids: number[]) { byIds(ids); commit(() => doc.remove(ids)) },
+    select(ids: number | number[]) { doc.selection = idList('select', ids); doc.emit() },
+    remove(ids: number | number[]) { const l = idList('remove', ids); commit(() => doc.remove(l)) },
     fit: () => hooks.fit(),
     undo: () => doc.undo(),
     redo: () => doc.redo(),
 
     // ---- drawing: each returns the ids of the new vectors ----
-    rect: (o: { x: number; y: number; w: number; h: number; radius?: number; angle?: number }) => draw([rectangle(o)]),
-    circle: (o: { x: number; y: number; r: number }) => draw([circle({ x: o.x, y: o.y }, o.r)]),
-    ellipse: (o: { x: number; y: number; w: number; h: number; angle?: number }) => draw([ellipse({ x: o.x, y: o.y }, o.w, o.h, o.angle)]),
-    polygon: (o: { x: number; y: number; r: number; n: number; angle?: number }) => draw([polygon({ x: o.x, y: o.y }, o.r, o.n, o.angle)]),
-    star: (o: { x: number; y: number; r: number; ri: number; n: number; angle?: number }) => draw([star({ x: o.x, y: o.y }, o.r, o.ri, o.n, o.angle)]),
-    polyline: (pts: Pt[] | [number, number][], closed = false) => draw([polylineShape(pts.map(p => (Array.isArray(p) ? { x: p[0], y: p[1] } : p)), closed)]),
+    rect(o: { x: number; y: number; w: number; h: number; radius?: number; angle?: number }) {
+      const { x, y, w, h, radius, angle } = check<typeof o>('rect', o, SPEC.rect); return draw([rectangle({ x, y, w, h, radius, angle })])
+    },
+    circle(o: { x: number; y: number; r: number }) { const { x, y, r } = check<typeof o>('circle', o, SPEC.circle); return draw([circle({ x, y }, r)]) },
+    ellipse(o: { x: number; y: number; w: number; h: number; angle?: number }) {
+      const { x, y, w, h, angle } = check<typeof o>('ellipse', o, SPEC.ellipse); return draw([ellipse({ x, y }, w, h, angle)])
+    },
+    polygon(o: { x: number; y: number; r: number; n: number; angle?: number }) {
+      const { x, y, r, n, angle } = check<typeof o>('polygon', o, SPEC.polygon); return draw([polygon({ x, y }, r, n, angle)])
+    },
+    star(o: { x: number; y: number; r: number; ri: number; n: number; angle?: number }) {
+      const { x, y, r, ri, n, angle } = check<typeof o>('star', o, SPEC.star); return draw([star({ x, y }, r, ri, n, angle)])
+    },
+    polyline(pts: Pt[] | [number, number][], closed = false) {
+      arg('polyline', 'pts', pts, 'pts'); arg('polyline', 'closed', closed, 'bool')
+      return draw([polylineShape(pts.map(p => (Array.isArray(p) ? { x: p[0], y: p[1] } : { x: p.x, y: p.y })), closed)])
+    },
     /** Arc through three points: start, end, and a point on the arc. */
-    arc(s: Pt, e: Pt, m: Pt) { const a = arcFitted(s, e, m) ?? fail('the three points are aligned'); return draw([a.shape]) },
-    svg: (text: string) => draw(parseSvg(text).map(s => ({ ...s, id: newId() }))),
-    dxf: (text: string) => draw(parseDxf(text).map(s => ({ ...s, id: newId() }))),
+    arc(s: Pt, e: Pt, m: Pt) {
+      arg('arc', 'start', s, 'pt'); arg('arc', 'end', e, 'pt'); arg('arc', 'onArc', m, 'pt')
+      const a = arcFitted(s, e, m) ?? fail('arc(): the three points are aligned.'); return draw([a.shape])
+    },
+    svg(text: string) { arg('svg', 'text', text, 'str'); return draw(parseSvg(text).map(s => ({ ...s, id: newId() }))) },
+    dxf(text: string) { arg('dxf', 'text', text, 'str'); return draw(parseDxf(text).map(s => ({ ...s, id: newId() }))) },
 
     // ---- editing ----
-    move: (ids: number[], dx: number, dy: number) => swap(ids, move(byIds(ids), dx, dy)),
+    move(ids: number | number[], dx: number, dy: number) {
+      const ss = byIds('move', ids); arg('move', 'dx', dx, 'num'); arg('move', 'dy', dy, 'num')
+      return swap(ss.map(s => s.id), move(ss, dx, dy))
+    },
     /** Rotate by `deg` (counter-clockwise) around `c`, default the centre of the vectors. */
-    rotate(ids: number[], deg: number, c?: Pt) { const ss = byIds(ids); return swap(ids, rotate(ss, c ?? centerOf(bboxOf(ss)!), deg * Math.PI / 180)) },
-    boolean: (ids: number[], op: BoolOp) => swap(ids, booleanOp(byIds(ids), op)),
+    rotate(ids: number | number[], deg: number, c?: Pt) {
+      const ss = byIds('rotate', ids); arg('rotate', 'deg', deg, 'num'); if (c !== undefined) arg('rotate', 'c', c, 'pt')
+      return swap(ss.map(s => s.id), ss.length ? rotate(ss, c ?? centerOf(bboxOf(ss)!), deg * Math.PI / 180) : [])
+    },
+    boolean(ids: number | number[], op: BoolOp) {
+      const ss = byIds('boolean', ids); arg('boolean', 'op', op, ['union', 'subtract', 'intersect', 'xor'])
+      return swap(ss.map(s => s.id), booleanOp(ss, op))
+    },
     /** New vectors at a distance from the given ones (the originals stay). */
-    offset: (ids: number[], dist: number, dir: OffsetDir = 'out', corner: OffsetCorner = 'round') => draw(offsetVectors(byIds(ids), dist, dir, corner)),
+    offset(ids: number | number[], dist: number, dir: OffsetDir = 'out', corner: OffsetCorner = 'round') {
+      const ss = byIds('offset', ids); arg('offset', 'dist', dist, 'pos')
+      arg('offset', 'dir', dir, ['in', 'out', 'both']); arg('offset', 'corner', corner, ['round', 'chamfer', 'sharp'])
+      return draw(offsetVectors(ss, dist, dir, corner))
+    },
 
     // ---- tools and cutting data ----
     materials: () => MATERIALS.map(m => ({ id: m.id, name: m.name })),
-    tools: (shape?: Tool['shape']) => LIBRARY.filter(t => !shape || t.shape === shape).map(t => t.name),
+    tools(shape?: Tool['shape']) {
+      if (shape !== undefined) arg('tools', 'shape', shape, SHAPES)
+      return LIBRARY.filter(t => !shape || t.shape === shape).map(t => t.name)
+    },
     /** Cutting data for a library tool in a material (default: the page's). */
-    cutData: (tool: string | Tool, material?: string, stickout?: number) => { const t = findTool(tool); return cutData(t, materialById(material ?? doc.page.mat), loadMachine(), stickout ?? defaultStickout(t.diameter)) },
+    cutData(tool: string | Tool, mat?: string, stickout?: number) {
+      const t = findTool('cutData', tool), m = material('cutData', mat)
+      if (stickout !== undefined) arg('cutData', 'stickout', stickout, 'pos')
+      return cutData(t, m, loadMachine(), stickout ?? defaultStickout(t.diameter))
+    },
     /**
      * The machine profile used for cutting data and G-code (limits, light frame, spin-up wait, park height). With an argument
      * the given fields are merged into the stored profile (the others stay: `machine({ light: false })` turns the light preset
      * off); `machine.reset()` goes back to the defaults. Kept in this browser; the panels follow.
      */
-    machine: Object.assign((m?: Partial<Machine>) => { if (m) saveMachine({ ...loadMachine(), ...m }); return loadMachine() }, {
+    machine: Object.assign((m?: Partial<Machine>) => {
+      if (m !== undefined) {
+        const next = { ...loadMachine(), ...check<Partial<Machine>>('machine', m, SPEC.machine) }
+        if (next.rpmMin > next.rpmMax) fail(`machine(): "rpmMin" (${next.rpmMin}) must not be above "rpmMax" (${next.rpmMax}).`)
+        saveMachine(next)
+      }
+      return loadMachine()
+    }, {
       reset: () => { resetMachine(); return loadMachine() },
     }),
 
@@ -107,11 +196,11 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
      * sticking out at least depth + 1 mm) unless given. Contours are ordered nearest first by the generator.
      */
     toolpath(o: ToolpathOpts) {
-      const { kind, depth, tool, shapes, name, material, stickout, spindle, feed, plunge, ...rest } = o
-      if (!(depth > 0)) fail('depth must be > 0')
-      const t = findTool(tool), src = byIds(shapes)
-      if (!src.length) fail('no vectors to machine')
-      const c = cutData(t, materialById(material ?? doc.page.mat), loadMachine(), Math.max(stickout ?? defaultStickout(t.diameter), depth + 1))
+      const { kind, depth, tool, shapes, name, material: mat, stickout, spindle, feed, plunge, ...rest } = check<ToolpathOpts>('toolpath', o, SPEC.toolpath)
+      if (rest.vAngle !== undefined && rest.vAngle >= 180) fail(`toolpath(): "vAngle" must be below 180, got ${rest.vAngle}.`)
+      const t = findTool('toolpath', tool), src = byIds('toolpath', shapes, 'shapes'), m = material('toolpath', mat)
+      if (!src.length) fail('toolpath(): no vectors to machine.')
+      const c = cutData(t, m, loadMachine(), Math.max(stickout ?? defaultStickout(t.diameter), depth + 1))
       const p: OpParams = {
         stepover: c.stepover, safeZ: 5, ...rest, kind, depth, passDepth: rest.passDepth ?? Math.min(c.pass, depth),
         tool: { ...t, spindle: spindle ?? c.spindle, feed: feed ?? c.feed, plunge: plunge ?? c.plunge },
@@ -121,37 +210,46 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
       // ramp entry on by default for profiles and pockets (ramp: 0 turns it off)
       const ramp = rampFor(kind, p.passDepth, rest.ramp); if (ramp) p.ramp = ramp; else delete p.ramp
       const def = makeToolpath(src, p, name)
-      if (!movesOf(def).length) fail('the toolpath is empty: open vectors, or the tool is too wide')
+      if (!movesOf(def).length) fail('toolpath(): the toolpath is empty: open vectors, or the tool is too wide.')
       commit(() => doc.addToolpath(def))
       return summary(def)
     },
     toolpaths: () => doc.toolpaths.map(summary),
     /** The moves of one toolpath, in ArtForge coordinates. */
-    moves: (id: number) => copy(movesOf(doc.toolpaths.find(t => t.id === id) ?? fail(`no toolpath with id ${id}`))),
-    removeToolpaths(ids?: number[]) { commit(() => doc.removeToolpaths(ids ?? doc.toolpaths.map(t => t.id))) },
+    moves(id: number) { arg('moves', 'id', id, 'int0'); return copy(movesOf(byTpIds('moves', id)[0]!)) },
+    removeToolpaths(ids?: number | number[]) { const l = byTpIds('removeToolpaths', ids).map(t => t.id); commit(() => doc.removeToolpaths(l)) },
     /** Reorder all toolpaths for machining (`sortOps`: holes, areas, inside contours, outlines last; grouped by tool). */
     optimize() { commit(() => { doc.toolpaths = sortOps(doc.toolpaths) }); return doc.toolpaths.map(summary) },
 
     // ---- output ----
     posts: () => postNames().map(n => n.replace(/\.con$/i, '')),
     /** Import an ArtCAM post-processor (.con text) under `name`, kept in this browser; returns its name for gcode(). */
-    addPost(name: string, text: string) { try { return addPost(name, text).name.replace(/\.con$/i, '') } catch (e) { return fail((e as Error).message) } },
+    addPost(name: string, text: string) {
+      arg('addPost', 'name', name, 'str'); arg('addPost', 'text', text, 'str')
+      if (!name.trim()) fail('addPost(): "name" must not be empty.')
+      try { return addPost(name, text).name.replace(/\.con$/i, '') } catch (e) { return fail('addPost(): ' + (e as Error).message) }
+    },
     /** Remove an imported post-processor; false for a bundled one (it stays), throws for an unknown name. */
-    removePost: (name: string) => removePost(findPost(name)),
+    removePost(name: string) { arg('removePost', 'name', name, 'str'); return removePost(findPost('removePost', name)) },
     /**
      * G-code of the given toolpaths (default all, in list order) through a post-processor (name from posts()), chained in
      * one program. `pause`: stop for a manual tool change (M5, M0, M3) at every change of tool; G-code posts without a
      * tool-change block always do. `dwell`: seconds to wait after the spindle starts (default: the machine profile's, 3 s).
      * `parkZ`: park height above the surface before going home and for tool changes (default: the machine profile's, 20 mm).
      */
-    gcode(post?: string, ids?: number[], opts: { pause?: boolean; dwell?: number; parkZ?: number } = {}) {
-      const defs = ids ? doc.toolpaths.filter(t => ids.includes(t.id)) : doc.toolpaths
-      if (!defs.length) fail('no toolpaths')
-      return runPost(parseCon(postTexts[findPost(post)]!), toRuntime(defs, originOf(doc.page)), { fileName: 'job', ...jobOf(defs, doc.page, opts.parkZ ?? loadMachine().parkZ ?? DEFAULT_PARK_Z), pause: !!opts.pause, dwell: opts.dwell ?? loadMachine().dwell ?? DEFAULT_DWELL })
+    gcode(post?: string, ids?: number | number[], opts: { pause?: boolean; dwell?: number; parkZ?: number } = {}) {
+      const file = findPost('gcode', post), defs = byTpIds('gcode', ids)
+      check('gcode', opts, SPEC.gcode)
+      if (!defs.length) fail('gcode(): no toolpaths.')
+      return runPost(parseCon(postTexts[file]!), toRuntime(defs, originOf(doc.page)), { fileName: 'job', ...jobOf(defs, doc.page, opts.parkZ ?? loadMachine().parkZ ?? DEFAULT_PARK_Z), pause: !!opts.pause, dwell: opts.dwell ?? loadMachine().dwell ?? DEFAULT_DWELL })
     },
     /** The project as .afg text, and back. */
     save: () => doc.toFileText(),
-    load(text: string) { doc.loadFileText(text); hooks.afterPage(); hooks.fit() },
+    load(text: string) {
+      arg('load', 'text', text, 'str')
+      try { doc.loadFileText(text) } catch (e) { fail('load(): ' + (e as Error).message) }
+      hooks.afterPage(); hooks.fit()
+    },
   }
   ;(window as unknown as { artforge: typeof api }).artforge = api
   return api

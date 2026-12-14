@@ -1,6 +1,6 @@
 // Docs: docs/modules/core/file.md
 import { newId, reserveIds } from './ops'
-import type { OpKind, OpParams, Page, Poly, Shape, ToolpathDef } from './types'
+import type { MultiMode, OpKind, OpParams, Page, Poly, Shape, ToolpathDef } from './types'
 
 export const FILE_FORMAT = 'art_forge'
 /** Earlier name of the app: its project files still open. */
@@ -25,8 +25,9 @@ export interface ProjectFile {
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const pos = (v: unknown, d: number) => (isNum(v) && v > 0 ? v : d)
-const KINDS: OpKind[] = ['profile-out', 'profile-in', 'profile-on', 'pocket', 'drill', 'vcarve']
-const MULTI = ['auto', 'separate', 'intersect', 'union', 'evenodd', 'areas']
+/** Every toolpath kind and every way of combining vectors (`MultiMode`), in the order shown to the user. */
+export const KINDS: OpKind[] = ['profile-out', 'profile-in', 'profile-on', 'pocket', 'drill', 'vcarve']
+export const MULTI: MultiMode[] = ['auto', 'separate', 'intersect', 'union', 'evenodd', 'areas']
 
 export function serialize(p: Omit<ProjectFile, 'format' | 'version' | 'savedAt'>): string {
   const f: ProjectFile = { format: FILE_FORMAT, version: FILE_VERSION, savedAt: new Date().toISOString(), ...p }

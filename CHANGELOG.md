@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-15
+
+### Changed — breaking
+
+- **The scripting API checks every argument** (`ui/args`, a few functions, no library). Before, a wrong name was ignored: `artforge.circle({ cx: 50, cy: 50, r: 15 })` drew a circle centred on NaN and the next `toolpath()` failed with a misleading "open vectors, or the tool is too wide". Now the call itself throws `artforge: unknown option "cx" for circle(); valid: x, y, r. Did you mean "x"?`. Every call that takes options refuses unknown names (with the nearest valid one when the slip is obvious) and names a missing required option; numbers must be finite, and > 0 for radii, widths, depths and diameters; `kind`, materials, post-processors, tool names, `op`, `dir` and the other lists are checked, and the message lists the valid values; vector and toolpath ids must exist, one id or an array. Calls refused now that were accepted: unknown options (`toolpath()` used to pass them on unchecked), negative or zero sizes (`rect` with a negative `w` drew leftwards), `polygon` with fewer than 3 sides, `vAngle` of 180° or more, `rpmMin` above `rpmMax`, missing toolpath ids in `gcode()` and `removeToolpaths()` (silently skipped before), an unknown `tools()` shape.
+
+### Added
+
+- `docs/modules/ui/api.md`: for every call its arguments, which are required and their defaults, and a section on errors; `tests/api.test.ts` runs the API in Node, including the examples of the README and of that page.
+
 ## [0.24.0] - 2026-12-15
 
 ### Added
