@@ -1,6 +1,8 @@
+<p align="center"><img src="docs/logo.svg" alt="ArtForge — 2D CAM for CNC routers" width="420"></p>
+
 # ArtForge (`art_forge`)
 
-![version](https://img.shields.io/badge/version-0.17.1-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
+![version](https://img.shields.io/badge/version-0.17.2-blue.svg) ![stage](https://img.shields.io/badge/stage-alpha-orange.svg)
 
 Browser app for 2D vectors and CNC milling toolpaths, modelled on ArtCAM's 2D workflow. Builds to one self-contained `dist/index.html` that also runs from disk (`file://`).
 

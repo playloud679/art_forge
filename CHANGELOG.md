@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-14
+
+### Added
+- **Logo** (`docs/icon.svg`, `docs/logo.svg`): an end mill carving a curved groove in wood, with the toolpath in the app's brick red; the wordmark «ArtForge — 2D CAM for CNC routers» heads the README. Original artwork in the spirit of early-2000s Windows CAM, not a copy of any vendor's mark.
+- **Favicon** (`index.html`): the new icon, inline as an SVG data URI (works from `file://`), in place of the blue «A».
+- **Docs/Test**: `ui/shell` doc updated; `VERSION`, `package.json`, README badge set to 0.17.2.
+
 ## [0.17.1] - 2026-12-14
 
 ### Added

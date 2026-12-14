@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 72">
+  <svg x="4" y="4" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfbb88"/><stop offset="1" stop-color="#b8894f"/></linearGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#56636f"/><stop offset=".45" stop-color="#e3e8ee"/><stop offset="1" stop-color="#46515c"/></linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="11" fill="url(#w)" stroke="#8a6238" stroke-width="1.5"/>
+  <path d="M10 49 C 20 49, 19 29, 29 29 S 39 45, 45 33" fill="none" stroke="#5e3b1d" stroke-width="9" stroke-linecap="round"/>
+  <path d="M10 49 C 20 49, 19 29, 29 29 S 39 45, 45 33" fill="none" stroke="#a83838" stroke-width="3" stroke-linecap="round"/>
+  <g transform="rotate(18 45 33)">
+    <rect x="40" y="7" width="10" height="11" rx="1.5" fill="url(#s)" stroke="#3a434d" stroke-width=".8"/>
+    <rect x="41.5" y="17.5" width="7" height="15.5" fill="url(#s)" stroke="#3a434d" stroke-width=".8"/>
+    <path d="M41.5 21 L48.5 24 M41.5 25.5 L48.5 28.5 M41.5 30 L48.5 33" stroke="#3a434d" stroke-width="1.5"/>
+  </g>
+  </svg>
+  <text x="80" y="44" font-family="Tahoma, Verdana, 'Segoe UI', sans-serif" font-size="34" font-weight="700" fill="#0a246a">Art<tspan fill="#a83838">Forge</tspan></text>
+  <text x="82" y="62" font-family="Tahoma, Verdana, 'Segoe UI', sans-serif" font-size="12.5" fill="#555" letter-spacing=".6">2D CAM FOR CNC ROUTERS</text>
+</svg>
