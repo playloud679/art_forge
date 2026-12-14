@@ -40,7 +40,7 @@ export function mountProject(doc: Doc, ed: Editor, hooks: Hooks) {
       let done = false
       const finish = (i: number) => { if (done) return; done = true; dlg.close(); res(i) }
       buttons.forEach((t, i) => { const b = document.createElement('button'); b.className = i === 0 ? 'pri' : 'b'; b.textContent = t; b.addEventListener('click', () => finish(i)); row.append(b) })
-      dlg.addEventListener('cancel', e => { e.preventDefault(); finish(buttons.length - 1) }, { once: true })   // Esc = the last button (Annulla / OK)
+      dlg.addEventListener('cancel', e => { e.preventDefault(); finish(buttons.length - 1) }, { once: true })   // Esc = the last button (Cancel / OK)
       dlg.showModal()
     })
   }

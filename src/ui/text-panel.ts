@@ -64,6 +64,6 @@ export function mountTextPanel(doc: Doc) {
     const dx = doc.page.w / 2 - (b.x0 + b.x1) / 2, dy = doc.page.h / 2 - (b.y0 + b.y1) / 2
     for (const s of shapes) s.pts = s.pts.map(q => ({ x: q.x + dx, y: q.y + dy }))
     doc.checkpoint(); doc.add(shapes); doc.emit()
-    say(`Text inserted: ${shapes.length} vectors, ${(b.x1 - b.x0).toFixed(1)} × ${(b.y1 - b.y0).toFixed(1)} mm`)
+    say(`Text inserted: ${shapes.length} vector${shapes.length === 1 ? '' : 's'}, ${(b.x1 - b.x0).toFixed(1)} × ${(b.y1 - b.y0).toFixed(1)} mm`)
   })
 }

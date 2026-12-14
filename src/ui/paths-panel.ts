@@ -259,7 +259,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     if (n === 1) {
       const s = stats(sel1[0]!)
       info.textContent = `${s.moves} moves · cut ${s.cut.toFixed(1)} mm · rapids ${s.rapid.toFixed(1)} mm · about ${fmt(s.minutes)}${deep(sel1[0]!.params)}`
-    } else info.textContent = `${doc.toolpaths.length} toolpaths${n > 1 ? ` · ${n} selected` : ''}${doc.toolpaths.length ? ` · about ${fmt(simulate(simPaths(n ? sel1 : doc.toolpaths)).total)}` : ''}`
+    } else info.textContent = `${doc.toolpaths.length} toolpath${doc.toolpaths.length === 1 ? '' : 's'}${n > 1 ? ` · ${n} selected` : ''}${doc.toolpaths.length ? ` · about ${fmt(simulate(simPaths(n ? sel1 : doc.toolpaths)).total)}` : ''}`
     if (sim) { simBuild(); simShow() }   // keep a running simulation on the current toolpaths
     // load the settings of a single selected toolpath into the form, but only when the selection changes
     const key = doc.tpSel.join(',')
@@ -293,7 +293,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     if (!movesOf(def).length) return say(emptyReason(p, src.length))
     ed.setAreaPick(null)
     doc.checkpoint(); doc.addToolpath(def); doc.emit()
-    say(`Toolpath created from ${src.length} vectors${deep(p)}`)
+    say(`Toolpath created from ${src.length} vector${src.length === 1 ? '' : 's'}${deep(p)}`)
   }
   /** Why a toolpath came out empty, in words the user can act on. */
   function emptyReason(p: OpParams, n: number) {
@@ -371,7 +371,7 @@ export function mountPathsPanel(doc: Doc, ed: Editor) {
     const sp = at && sim.paths[at.k]!
     v3.show(carver.st, sp ? { pos: at.pos, r: sp.diameter / 2, vTan: sp.vTan, ball: sp.ball, drill: sp.drill, flutes: sp.flutes, fluteLen: sp.fluteLen } : null)
   }
-  // toolpaths and simulation show only on the Percorsi tab; leaving it also goes back to the 2D drawing
+  // toolpaths and simulation show only on the Toolpaths tab; leaving it also goes back to the 2D drawing
   const tabBtns = document.querySelectorAll<HTMLButtonElement>('#tabs button[data-t]')
   const onTab = (t: string | undefined) => { ed.showPaths = t === 'paths'; if (on3d && !ed.showPaths) set3d(false); ed.render() }
   tabBtns.forEach(b => b.addEventListener('click', () => onTab(b.dataset.t)))

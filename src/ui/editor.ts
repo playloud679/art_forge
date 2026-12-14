@@ -97,7 +97,7 @@ export class Editor {
   private dimHits: { dims: Dim[]; i: number; x0: number; y0: number; x1: number; y1: number }[] = []
   private qedit: HTMLElement | null = null
   pathProvider: () => { moves: Move[]; selected: boolean }[] = () => []
-  /** Draw toolpaths and the simulation (the paths panel turns it off outside the Percorsi tab). */
+  /** Draw toolpaths and the simulation (the paths panel turns it off outside the Toolpaths tab). */
   showPaths = true
   /** Simulation shown on the canvas: the material removed up to `time` and the tool at that moment (set by the paths panel). */
   sim: { s: Sim; time: number } | null = null
@@ -900,7 +900,7 @@ export class Editor {
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); doc.redo(); return }
     if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); doc.selection = doc.shapes.map(s => s.id); doc.emit(); return }
     // copy / cut / paste of shapes; inside an on-canvas field they stay the browser's text clipboard
-    if (mod && !inEntry && e.key.toLowerCase() === 'c') { if (doc.copy()) { e.preventDefault(); this.onStatus(`Copied ${doc.selection.length} vectors`) } return }
+    if (mod && !inEntry && e.key.toLowerCase() === 'c') { if (doc.copy()) { e.preventDefault(); this.onStatus(`Copied ${doc.selection.length} vector${doc.selection.length === 1 ? '' : 's'}`) } return }
     if (mod && !inEntry && e.key.toLowerCase() === 'x') { if (doc.selection.length) { e.preventDefault(); doc.checkpoint(); doc.cut(); doc.emit() } return }
     if (mod && !inEntry && e.key.toLowerCase() === 'v') { if (doc.canPaste) { e.preventDefault(); doc.checkpoint(); doc.paste(); doc.emit() } return }
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); doc.checkpoint(); doc.duplicate(); doc.emit(); return }
@@ -987,7 +987,7 @@ export class Editor {
         ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = '#000'; ctx.font = 'bold 11px Arial, Helvetica, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, s.y + 0.5); ctx.restore()
       })
     }
-    // machine zero of the G-code (Progetto → Zero XY): small X/Y axes
+    // machine zero of the G-code (Project → Zero XY): small X/Y axes
     {
       const o = this.w2s(originOf(this.doc.page))
       ctx.save(); ctx.strokeStyle = this.css('--hl'); ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.5; ctx.beginPath()

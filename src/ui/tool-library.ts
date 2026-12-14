@@ -1,5 +1,5 @@
 // Docs: docs/modules/ui/tool-library.md
-// The tool library inside the Percorsi panel: shape first, then material; every size of that shape listed with the
+// The tool library inside the Toolpaths panel: shape first, then material; every size of that shape listed with the
 // cutting data computed for the material and the machine. A click puts the tool and its data into the toolpath form.
 import type { Doc } from '../core/doc'
 import { cutData, DEFAULT_MACHINE, defaultStickout, LIBRARY, MATERIALS, materialById, SHAPE_LABEL, type CutData, type Machine } from '../core/tools'

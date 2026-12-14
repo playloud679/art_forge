@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-14
+
+### Fixed
+- **Messages**: «1 vectors», «1 toolpaths» — counts in the status and panel messages now use the singular for one (`ui/paths-panel`, `ui/editor`, `ui/text-panel`).
+
+### Changed
+- **Comments**: the last code comments still naming the old Italian tabs and buttons now use the English names (`ui/main`, `ui/editor`, `ui/project`, `ui/series-panel`, `ui/paths-panel`, `ui/tool-library`).
+- **README**: screenshot of the app (`docs/screenshot.png`) and a desktop-browser note next to the demo link.
+- **Docs/Test**: module docs reviewed (no message texts documented, no change needed); `VERSION`, `package.json`, README badge set to 0.16.1. Validation: `npm test` 181/181, `npm run build` ok; headless Chrome on the published page: rectangle → outside profile → G-code (54 lines) → 3D view, no errors.
+
 ## [0.16.0] - 2026-12-14
 
 ### Changed

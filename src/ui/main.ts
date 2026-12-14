@@ -59,7 +59,7 @@ ed.onCoords = ({ x, y, size }) => {
 }
 ed.onTool('select')
 
-// ---------- sidebar tabs (Progetto / Assistente / Percorsi) ----------
+// ---------- sidebar tabs (Project / Assistant / Toolpaths) ----------
 document.querySelectorAll<HTMLButtonElement>('#tabs button[data-t]').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll<HTMLElement>('#tabs button[data-t]').forEach(x => x.classList.toggle('on', x === b))
   document.querySelectorAll<HTMLElement>('.tab').forEach(t => { t.hidden = t.dataset.tab !== b.dataset.t })
@@ -90,7 +90,7 @@ for (const c of PALETTE) {
 document.querySelectorAll<HTMLElement>('[data-ic]').forEach(b => {
   const label = b.textContent!.trim()
   b.innerHTML = icon(b.dataset.ic!, 16) + `<span>${b.innerHTML}</span>`; b.title ||= label
-  if (!b.dataset.act) b.classList.add('ib')   // the file buttons (Nuovo, Apri, Salva…) keep their label
+  if (!b.dataset.act) b.classList.add('ib')   // the file buttons (New, Open, Save…) keep their label
 })
 
 // compact mode: the Selezione commands also get a small icon in the left toolbar, one group per sub-heading, each a

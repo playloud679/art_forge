@@ -11,7 +11,7 @@ export function mountSeriesPanel(doc: Doc, ed: Editor) {
   const setNum = (id: string, v: number) => { $<HTMLInputElement>(id).value = String(+v.toFixed(3)) }
   /** While Serie is open or the move tool is on, the editor shows the selection without handles and quotes. */
   const syncOp = () => { ed.secondaryOp = !$('arsec').hidden || ed.tool === 'move'; ed.render() }
-  /** Show a contextual section on the Assistente tab, scrolled into view. */
+  /** Show a contextual section on the Assistant tab, scrolled into view. */
   const reveal = (sec: HTMLDetailsElement) => {
     document.querySelector<HTMLButtonElement>('#tabs [data-t=assist]')?.click()
     sec.hidden = false; sec.open = true; sec.scrollIntoView({ block: 'nearest' })
