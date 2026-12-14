@@ -129,3 +129,31 @@ test('an empty toolpath says why: open vector (which), tool wider than the shape
   expect(doc.toolpaths).toEqual([])
   expect(af.toolpath({ ...tp, kind: 'profile-on', shapes: open }).moves).toBeGreaterThan(0)   // open is fine on the line
 })
+
+test('a call that fails leaves no vector, toolpath, selection change or undo step behind', () => {
+  const [a] = af.rect({ x: 10, y: 10, w: 50, h: 40 })
+  af.toolpath({ ...tp, shapes: a })
+  af.move(a!, 1e308, 0)                                            // far, still finite
+  const state = () => JSON.stringify([doc.shapes, doc.toolpaths, doc.selection, doc.tpSel, doc.page])
+  const before = state()
+  const failing: (() => unknown)[] = [
+    () => af.circle({ cx: 50, cy: 50, r: 15 } as never),
+    () => af.rect({ x: 0, y: 0, w: -1, h: 1 }),
+    () => af.toolpath({ ...tp, shapes: [a!, 999] }),
+    () => af.toolpath({ ...tp, tool: 'Flat Ø6' }),
+    () => af.move(a!, 1e308, 0),                                    // past the largest number: Infinity inside the core
+    () => af.rotate([a!, 12345], 90),
+    () => af.page({ w: 300, mat: 'nope' }),
+    () => af.removeToolpaths([doc.toolpaths[0]!.id, 4242]),
+    () => af.remove([a!, 4242]),
+    () => af.load('not a project'),
+  ]
+  for (const f of failing) { expect(f).toThrow(/^artforge: |invalid geometry/); expect(state()).toBe(before) }
+  expect(err(() => af.move(a!, 1e308, 0))).toMatch(/invalid geometry: vector \d+ has a point that is not a finite number \(x Infinity/)
+  // the history holds exactly the three calls that worked: rect, toolpath, move
+  doc.undo(); expect(doc.shapes[0]!.pts[0]!.x).toBe(10)              // the move
+  doc.undo(); expect(doc.toolpaths).toEqual([])                     // the toolpath
+  doc.undo(); expect(doc.shapes).toEqual([])                        // the rect
+  doc.undo(); expect(doc.shapes).toEqual([])                        // nothing more to undo
+  doc.redo(); doc.redo(); doc.redo(); expect(state()).toBe(before)
+})

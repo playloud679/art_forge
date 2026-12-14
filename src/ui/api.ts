@@ -52,7 +52,8 @@ export type ToolpathOpts = Partial<Omit<OpParams, 'tool'>> & {
 
 /** Mount `window.artforge`. `afterPage` refreshes the page inputs after `page()` / `load()`; `fit` zooms to the drawing. */
 export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => void }) {
-  const commit = <T>(f: () => T): T => { doc.checkpoint(); const r = f(); doc.emit(); return r }
+  /** One undo step, all or nothing (`Doc.change`): a call that fails leaves the document and its history as they were. */
+  const commit = <T>(f: () => T): T => { const r = doc.change(f); doc.emit(); return r }
   const list = (ids: number[]) => ids.length > 12 ? ids.slice(0, 12).join(', ') + ', …' : ids.join(', ') || 'none'
   /** The vectors with the given ids (one id or an array; absent = all), checked: each must exist. */
   const byIds = (fn: string, ids: number | number[] | undefined, name = 'ids') => {

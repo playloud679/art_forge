@@ -54,6 +54,18 @@ export class Doc {
     this.undoStack.push(this.snap()); if (this.undoStack.length > 200) this.undoStack.shift()
     this.redoStack = []
   }
+  /**
+   * Run a mutation as one undo step, all or nothing: if `f` throws, the vectors, toolpaths, selections, page, colour and the
+   * undo/redo history are put back as they were, and the error goes on to the caller. Returns what `f` returns.
+   */
+  change<T>(f: () => T): T {
+    const before = this.snap(), page = this.page, color = this.color, undo = [...this.undoStack], redo = this.redoStack
+    this.checkpoint()
+    try { return f() } catch (e) {
+      this.restore(before); this.page = page; this.color = color; this.undoStack = undo; this.redoStack = redo
+      throw e
+    }
+  }
   undo() { const j = this.undoStack.pop(); if (!j) return; this.redoStack.push(this.snap()); this.restore(j); this.emit() }
   redo() { const j = this.redoStack.pop(); if (!j) return; this.undoStack.push(this.snap()); this.restore(j); this.emit() }
 

@@ -2,7 +2,7 @@
 
 **Source:** `src/ui/api.ts`, `src/ui/args.ts`, `src/ui/posts.ts` · **Tests:** `tests/api.test.ts` (the API mounted on a `Doc` in Node: argument checks, unchanged document after an error, the examples of this page and of the README), `tests/optimize.test.ts` (the core it calls)
 
-`mountApi(doc, { afterPage, fit })` sets `window.artforge`, a scripting API on the open document. Every mutation is wrapped in `checkpoint()`/`emit()`: one undo step, and the editor and panels redraw. Units: mm, degrees (counter-clockwise), Y up, Z 0 = top of the material. Every argument is checked before anything changes (since 0.25.0, see *Errors*); bad input throws `Error('artforge: …')`.
+`mountApi(doc, { afterPage, fit })` sets `window.artforge`, a scripting API on the open document. Every mutation runs in `Doc.change` and then `emit()`: one undo step, all or nothing, and the editor and panels redraw. Units: mm, degrees (counter-clockwise), Y up, Z 0 = top of the material. Every argument is checked before anything changes (since 0.25.0, see *Errors*); bad input throws `Error('artforge: …')`.
 
 `ids` below is one vector id or an array of ids; every id must exist. Calls that draw or edit return the ids of the new vectors.
 
@@ -103,7 +103,7 @@ Missing cutting data comes from `core/tools.cutData` with the tool sticking out 
 - names from a list (`kind`, material, post-processor, tool, `op`, `dir`, …): the message lists the valid values;
 - vector and toolpath ids: each must exist; the message says which one does not and lists the ones that do.
 
-A call that fails leaves the document as it was: no vector, no toolpath, no undo step.
+A call that fails leaves the document as it was: no vector, no toolpath, no change of selection or page, no undo step. Arguments are checked first; what can only fail inside the core (a move that overflows to Infinity, refused by `core/ops.assertFinite`) is rolled back by `Doc.change`.
 
 ```js
 artforge.circle({ cx: 50, cy: 50, r: 15 })  // throws: artforge: unknown option "cx" for circle(); valid: x, y, r. Did you mean "x"?

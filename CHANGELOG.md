@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.3] - 2026-12-15
+
+### Fixed
+
+- A scripting call that fails changes nothing: no half-made vectors or toolpaths, no change of selection or page, and no empty step in the undo history. Before, an error inside a change (e.g. `artforge.move()` far enough to overflow to Infinity, refused by the core since 0.25.1) left an undo step that undid nothing. `Doc.change(f)` runs a change all or nothing; the API uses it for every mutation.
+
 ## [0.25.2] - 2026-12-15
 
 ### Fixed
