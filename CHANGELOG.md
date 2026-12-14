@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-15
+
+### Changed — breaking
+
+- **Vector ids are never implied in the scripting API.** `toolpath()` without `shapes` used every vector of the drawing, and so did `shapes: undefined` — an id variable left `undefined` by an earlier error made the toolpath cut vectors nobody asked for. The panel uses the selection, but the API documented and did "all the vectors", so `shapes` is now required. `shapes` (and `ids` in `move`, `rotate`, `offset`, `boolean`, `select`, `remove`) passed but `undefined`, `null` or `[]` throws "was passed but is undefined: give the ids of the vectors to use…" and changes nothing; `move`, `rotate`, `offset` and `boolean` with `ids` undefined used to act on every vector. `select([])` still clears the selection. Toolpath ids: `removeToolpaths()` with no argument still removes every toolpath, but an argument that is `undefined`, `null` or `[]` throws; `gcode()` with ids absent or `undefined` still takes every toolpath (it only reads), `null` or `[]` throws.
+
 ## [0.25.3] - 2026-12-15
 
 ### Fixed

@@ -34,7 +34,7 @@ const SPEC = {
   machine: { rpmMin: 'nonneg', rpmMax: 'pos', feedMax: 'pos', light: 'bool', dwell: 'nonneg', parkZ: 'nonneg' },
   gcode: { pause: 'bool', dwell: 'nonneg', parkZ: 'nonneg' },
   toolpath: {
-    'kind!': KINDS, 'depth!': 'pos', 'tool!': 'any', shapes: 'ids', name: 'str', material: 'str', stickout: 'pos',
+    'kind!': KINDS, 'shapes!': 'ids', 'depth!': 'pos', 'tool!': 'any', name: 'str', material: 'str', stickout: 'pos',
     spindle: 'pos', feed: 'pos', plunge: 'pos', passDepth: 'pos', stepover: 'pos', safeZ: 'pos', multi: MULTI,
     ramp: 'nonneg', tabs: 'int0', tabWidth: 'nonneg', tabHeight: 'nonneg', overcut: 'nonneg', dir: DIRS, allowance: 'nonneg',
     finishDir: DIRS, springPass: 'bool', vAngle: 'pos', vStep: 'pos', strategy: ['z', 'xy'], xyStep: 'pos',
@@ -43,10 +43,10 @@ const SPEC = {
 /** Every call's options, for the docs and the tests: name → [option, rule] in order ('!' = required). */
 export const API_OPTIONS = SPEC
 
-/** What `toolpath()` takes: the kind, the vectors (ids, default all), a library tool name or a full Tool, the depth; the rest is optional. */
+/** What `toolpath()` takes: the kind, the vectors (ids, required), a library tool name or a full Tool, the depth; the rest is optional. */
 export type ToolpathOpts = Partial<Omit<OpParams, 'tool'>> & {
   kind: OpParams['kind']; depth: number; tool: string | Tool
-  shapes?: number | number[]; name?: string; material?: string; stickout?: number
+  shapes: number | number[]; name?: string; material?: string; stickout?: number
   spindle?: number; feed?: number; plunge?: number
 }
 
@@ -55,17 +55,17 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
   /** One undo step, all or nothing (`Doc.change`): a call that fails leaves the document and its history as they were. */
   const commit = <T>(f: () => T): T => { const r = doc.change(f); doc.emit(); return r }
   const list = (ids: number[]) => ids.length > 12 ? ids.slice(0, 12).join(', ') + ', …' : ids.join(', ') || 'none'
-  /** The vectors with the given ids (one id or an array; absent = all), checked: each must exist. */
-  const byIds = (fn: string, ids: number | number[] | undefined, name = 'ids') => {
-    if (ids === undefined) return doc.shapes
+  /** The vectors with the given ids (one id or a non-empty array), checked: each must exist; never "all" by default. */
+  const byIds = (fn: string, ids: number | number[], name = 'ids') => {
     arg(fn, name, ids, 'ids')
     return (Array.isArray(ids) ? ids : [ids]).map(id => doc.shapes.find(s => s.id === id)
       ?? fail(`${fn}(): no vector with id ${id} (vectors: ${list(doc.shapes.map(s => s.id))}).`))
   }
   const idList = (fn: string, ids: number | number[]) => byIds(fn, ids).map(s => s.id)
-  /** The toolpaths with the given ids (absent = all), checked like byIds. */
-  const byTpIds = (fn: string, ids: number | number[] | undefined) => {
-    if (ids === undefined) return doc.toolpaths
+  /** Absent (not passed at all) = every toolpath; passed but undefined, null or [] is refused like vector ids. */
+  const tpIds = (fn: string, a: unknown[], at: number) => (a.length > at ? byTpIds(fn, a[at] as number | number[]) : doc.toolpaths)
+  /** The toolpaths with the given ids, checked like byIds. */
+  const byTpIds = (fn: string, ids: number | number[]) => {
     arg(fn, 'ids', ids, 'ids')
     return (Array.isArray(ids) ? ids : [ids]).map(id => doc.toolpaths.find(t => t.id === id)
       ?? fail(`${fn}(): no toolpath with id ${id} (toolpaths: ${list(doc.toolpaths.map(t => t.id))}).`))
@@ -110,7 +110,8 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     /** Remove every vector and toolpath (undoable). */
     clear() { commit(() => { doc.shapes = []; doc.selection = []; doc.toolpaths = []; doc.tpSel = [] }) },
     shapes: (): Shape[] => copy(doc.shapes),
-    select(ids: number | number[]) { doc.selection = idList('select', ids); doc.emit() },
+    /** Select the given vectors; `select([])` clears the selection. */
+    select(ids: number | number[]) { doc.selection = Array.isArray(ids) && !ids.length ? [] : idList('select', ids); doc.emit() },
     remove(ids: number | number[]) { const l = idList('remove', ids); commit(() => doc.remove(l)) },
     fit: () => hooks.fit(),
     undo: () => doc.undo(),
@@ -218,7 +219,8 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     toolpaths: () => doc.toolpaths.map(summary),
     /** The moves of one toolpath, in ArtForge coordinates. */
     moves(id: number) { arg('moves', 'id', id, 'int0'); return copy(movesOf(byTpIds('moves', id)[0]!)) },
-    removeToolpaths(ids?: number | number[]) { const l = byTpIds('removeToolpaths', ids).map(t => t.id); commit(() => doc.removeToolpaths(l)) },
+    /** Remove the given toolpaths; called with no argument at all, every toolpath. */
+    removeToolpaths(...a: [ids?: number | number[]]) { const l = tpIds('removeToolpaths', a, 0).map(t => t.id); commit(() => doc.removeToolpaths(l)) },
     /** Reorder all toolpaths for machining (`sortOps`: holes, areas, inside contours, outlines last; grouped by tool). */
     optimize() { commit(() => { doc.toolpaths = sortOps(doc.toolpaths) }); return doc.toolpaths.map(summary) },
 
@@ -238,8 +240,11 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
      * tool-change block always do. `dwell`: seconds to wait after the spindle starts (default: the machine profile's, 3 s).
      * `parkZ`: park height above the surface before going home and for tool changes (default: the machine profile's, 20 mm).
      */
-    gcode(post?: string, ids?: number | number[], opts: { pause?: boolean; dwell?: number; parkZ?: number } = {}) {
-      const file = findPost('gcode', post), defs = byTpIds('gcode', ids)
+    gcode(...a: [post?: string, ids?: number | number[], opts?: { pause?: boolean; dwell?: number; parkZ?: number }]) {
+      const [post, ids, opts = {}] = a
+      // ids: absent, or undefined to reach the options (gcode(undefined, undefined, { pause: true })) = every toolpath, in
+      // list order: G-code only reads the document; null or [] is refused
+      const file = findPost('gcode', post), defs = a.length > 1 && ids !== undefined ? byTpIds('gcode', ids) : doc.toolpaths
       check('gcode', opts, SPEC.gcode)
       if (!defs.length) fail('gcode(): no toolpaths.')
       return runPost(parseCon(postTexts[file]!), toRuntime(defs, originOf(doc.page)), { fileName: 'job', ...jobOf(defs, doc.page, opts.parkZ ?? loadMachine().parkZ ?? DEFAULT_PARK_Z), pause: !!opts.pause, dwell: opts.dwell ?? loadMachine().dwell ?? DEFAULT_DWELL })

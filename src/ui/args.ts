@@ -5,7 +5,8 @@
 
 /**
  * What a value must be: 'num' a finite number, 'pos' a finite number > 0, 'nonneg' >= 0, 'intN' a whole number >= N,
- * 'bool', 'str', 'pt' a point {x, y}, 'pts' at least two points ({x, y} or [x, y]), 'ids' an id or an array of ids,
+ * 'bool', 'str', 'pt' a point {x, y}, 'pts' at least two points ({x, y} or [x, y]), 'ids' an id or a non-empty array of ids
+ * (given but undefined, null or [] is refused with its own message: an empty reference never means "all the vectors"),
  * 'obj' any object, 'any' anything; or the list of the allowed strings.
  */
 export type Rule = 'num' | 'pos' | 'nonneg' | `int${number}` | 'bool' | 'str' | 'pt' | 'pts' | 'ids' | 'obj' | 'any' | readonly string[]
@@ -72,6 +73,9 @@ function wrong(v: unknown, rule: Rule): string {
 
 /** Check one argument of `fn()`; throws `fn(): "name" must be …, got …`. */
 export function arg(fn: string, name: string, v: unknown, rule: Rule): void {
+  if (rule === 'ids' && (v == null || (Array.isArray(v) && !v.length))) {
+    fail(`${call(fn)}: "${name}" was passed but is ${v === undefined ? 'undefined' : v === null ? 'null' : 'an empty array'}: give the ids of the vectors to use, e.g. ${name === 'shapes' ? 'shapes: [id1, id2]' : '[id1, id2]'} (an empty reference never means all the vectors).`)
+  }
   const why = wrong(v, rule)
   if (why) fail(`${call(fn)}: "${name}" must be ${why}, got ${show(v)}.${typeof rule === 'string' ? '' : hint(v, rule)}`)
 }
@@ -93,7 +97,8 @@ export function check<T>(fn: string, o: unknown, spec: Spec): T {
   }
   for (const [key, rule] of Object.entries(spec)) {
     const k = key.replace(/!$/, ''), v = (o as Record<string, unknown>)[k]
-    if (v === undefined) { if (key.endsWith('!')) fail(`missing required option "${k}" for ${call(fn)}.`); continue }
+    // absent: required or skipped; present but undefined: skipped too, except ids (an id variable left undefined must not pass)
+    if (!(k in (o as object)) || (v === undefined && rule !== 'ids')) { if (key.endsWith('!')) fail(`missing required option "${k}" for ${call(fn)}.`); continue }
     arg(fn, k, v, rule)
   }
   return o as T

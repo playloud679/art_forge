@@ -6,6 +6,8 @@
 
 `ids` below is one vector id or an array of ids; every id must exist. Calls that draw or edit return the ids of the new vectors.
 
+**Vector ids are never implied** (since 0.26.0): no call that takes vector ids falls back to the selection or to every vector. `ids` (and `shapes` in `toolpath`) is required; passed but `undefined`, `null` or `[]` it throws `"ids" was passed but is undefined: give the ids of the vectors to use…`, so an id variable left `undefined` by an earlier error cannot make a call act on the whole drawing. Only `select([])` takes an empty array: it clears the selection. To work on everything, say so: `artforge.shapes().map(s => s.id)`.
+
 ### Document
 
 | Call | Arguments (**bold** = required) | Default |
@@ -14,7 +16,8 @@
 | `page(p?)` → page | `w`, `h`, `t` (> 0); `mat` (an id of `materials()`); `xy` (`bl` `br` `tl` `tr` `c`: the machine zero); `z0` (`top` `bottom`) | without `p`: read only; the fields not given stay |
 | `clear()` | | |
 | `shapes()` → vectors | | |
-| `select(ids)`, `remove(ids)` | **ids** | |
+| `select(ids)` | **ids**; `[]` clears the selection | |
+| `remove(ids)` | **ids** | |
 | `fit()`, `undo()`, `redo()` | | |
 | `save()` → .afg text, `load(text)` | **text** (a project file) | |
 
@@ -58,7 +61,7 @@ A tool object: **name**, **diameter** (> 0), and optionally `spindle`, `feed`, `
 | `toolpath(opts)` → summary | see below | |
 | `toolpaths()` → summaries, `optimize()` → summaries | | |
 | `moves(id)` → moves | **id** (a toolpath id) | |
-| `removeToolpaths(ids?)` | toolpath ids | all |
+| `removeToolpaths(ids?)` | toolpath ids; passed but `undefined`, `null` or `[]` throws | called with no argument: every toolpath |
 
 `toolpath(opts)`:
 
@@ -66,8 +69,8 @@ A tool object: **name**, **diameter** (> 0), and optionally `spindle`, `feed`, `
 |---|---|---|
 | **kind** | `profile-out` `profile-in` `profile-on` `pocket` `drill` `vcarve` | |
 | **depth** | > 0 (mm below the surface) | |
+| **shapes** | vector ids (one id or a non-empty array); missing, `undefined`, `null` or `[]` throws, whatever is selected | |
 | **tool** | a library name or a tool object (as in `cutData`) | |
-| `shapes` | vector ids | all the vectors |
 | `name` | text | `defaultName` (kind and tool) |
 | `material` | a material id | the page's |
 | `stickout` | > 0 | `defaultStickout`, at least depth + 1 |
@@ -91,7 +94,7 @@ Missing cutting data comes from `core/tools.cutData` with the tool sticking out 
 | `posts()` → names | | |
 | `addPost(name, text)` → name | **name** (not empty), **text** (a .con post-processor; kept in this browser) | |
 | `removePost(name)` → boolean | **name** (imported posts only; false for a bundled one) | |
-| `gcode(post?, ids?, opts?)` → text | `post` (a name of `posts()`, with or without `.con`, any case; the old `gcode_arc_mm` still works), `ids` (toolpath ids), `opts`: `pause` (boolean: M0 at every change of tool, see `core/post`), `dwell` (seconds after M3, >= 0), `parkZ` (>= 0, above the surface) | `gcode_g17_mm` (`DEFAULT_POST`), all toolpaths chained in list order, no pause, dwell and park from the machine profile (3 s, 20 mm) |
+| `gcode(post?, ids?, opts?)` → text | `post` (a name of `posts()`, with or without `.con`, any case; the old `gcode_arc_mm` still works), `ids` (toolpath ids; `null` or `[]` throws), `opts`: `pause` (boolean: M0 at every change of tool, see `core/post`), `dwell` (seconds after M3, >= 0), `parkZ` (>= 0, above the surface) | `gcode_g17_mm` (`DEFAULT_POST`); `ids` absent or `undefined` (to reach `opts`: `gcode(undefined, undefined, { pause: true })`) = every toolpath chained in list order (G-code only reads the document); no pause, dwell and park from the machine profile (3 s, 20 mm) |
 
 ### Errors
 
@@ -101,7 +104,7 @@ Missing cutting data comes from `core/tools.cutData` with the tool sticking out 
 - a required option missing: named;
 - numbers must be finite (no `NaN`, no `Infinity`), and > 0 or >= 0 where the table says so (radii, widths, depths, diameters);
 - names from a list (`kind`, material, post-processor, tool, `op`, `dir`, …): the message lists the valid values;
-- vector and toolpath ids: each must exist; the message says which one does not and lists the ones that do.
+- vector and toolpath ids: each must exist; the message says which one does not and lists the ones that do. An id reference passed but empty (`undefined`, `null`, `[]`) throws instead of meaning "all".
 
 A call that fails leaves the document as it was: no vector, no toolpath, no change of selection or page, no undo step. Arguments are checked first; what can only fail inside the core (a move that overflows to Infinity, refused by `core/ops.assertFinite`) is rolled back by `Doc.change`.
 
@@ -109,10 +112,14 @@ A call that fails leaves the document as it was: no vector, no toolpath, no chan
 artforge.circle({ cx: 50, cy: 50, r: 15 })  // throws: artforge: unknown option "cx" for circle(); valid: x, y, r. Did you mean "x"?
 artforge.circle({ x: 50, y: 50 })  // throws: artforge: missing required option "r" for circle().
 artforge.rect({ x: 0, y: 0, w: NaN, h: 10 })  // throws: artforge: rect(): "w" must be a number > 0, got NaN.
-artforge.toolpath({ kind: 'pockt', tool: 'Flat Ø6 2F', depth: 8 })  // throws: artforge: toolpath(): "kind" must be one of profile-out, profile-in, profile-on, pocket, drill, vcarve, got "pockt". Did you mean "pocket"?
+artforge.toolpath({ kind: 'pocket', tool: 'Flat Ø6 2F', depth: 8 })  // throws: artforge: missing required option "shapes" for toolpath().
+artforge.toolpath({ kind: 'pocket', shapes: undefined, tool: 'Flat Ø6 2F', depth: 8 })  // throws: artforge: toolpath(): "shapes" was passed but is undefined: give the ids of the vectors to use
+artforge.toolpath({ kind: 'pockt', shapes: 1, tool: 'Flat Ø6 2F', depth: 8 })  // throws: artforge: toolpath(): "kind" must be one of profile-out, profile-in, profile-on, pocket, drill, vcarve, got "pockt". Did you mean "pocket"?
 artforge.toolpath({ kind: 'pocket', shapes: [999], tool: 'Flat Ø6 2F', depth: 8 })  // throws: artforge: toolpath(): no vector with id 999
 artforge.gcode('gcode_mn')  // throws: artforge: gcode(): unknown post-processor "gcode_mn"; valid: gcode_g17_mm, gcode_inch, gcode_mm, grbl_mm, hpgl, mach3_mm. Did you mean "gcode_mm"?
 ```
+
+Breaking since 0.26.0: `toolpath()` without `shapes` (it used every vector) and the vector-id calls with `ids` undefined (`move`, `rotate`, `offset`, `boolean` acted on every vector) now throw; `removeToolpaths()` with an argument that is `undefined`, and `gcode()` / `removeToolpaths()` with `null` or `[]`, throw too.
 
 Breaking since 0.25.0: calls that used to pass are refused when they carry an unknown option (it used to be ignored, or for `toolpath` passed on unchecked), a negative or zero width or radius (`rect` with a negative `w` used to draw leftwards), a `polygon` with fewer than 3 sides, a missing id (`gcode` and `removeToolpaths` used to skip it), or an unknown `tools()` shape.
 
@@ -130,6 +137,6 @@ artforge.machine.reset()                          // or: everything back to DEFA
 
 `posts.ts`: the post registry shared with `ui/paths-panel`. `DEFAULT_POST` (`gcode_g17_mm.con`, preselected in the panel and used by `gcode()` without a name); `postFile(name?)` — the file name asked for (with or without `.con`, any case; none = `DEFAULT_POST`), also by a bundled post's old name in `RENAMED` (`gcode_arc_mm` → `gcode_g17_mm`, unless an imported post has that name), used by `gcode()` and `removePost()`; `postTexts` — bundled `src/postp/*.con` plus imported posts by file name (an imported one wins over a bundled one of the same name; a live binding, rebuilt on change); `postNames()`, `isUserPost(name)`, `addPost(name, text)` → `{name, stored}` (`.con` added if missing, rejected unless `core/post.isPost`; `stored` false when localStorage is full or unavailable: kept for the session), `removePost(name)`, `postsChanged` (listeners). Imported posts persist in localStorage `artforge.posts` (`{fileName: text}`).
 
-**Validation:** `npm run build`, then load `dist/index.html` (or the dev server) and call in the console, e.g. `artforge.rect({x:10,y:10,w:100,h:60}); artforge.toolpath({kind:'pocket', tool:'Flat Ø6 2F', depth:4}); artforge.gcode().length > 0`. Headless: append a `<script>` calling the API to a copy of `dist/index.html` and run Chrome with `--headless=new --dump-dom`.
+**Validation:** `npm run build`, then load `dist/index.html` (or the dev server) and call in the console, e.g. `const r = artforge.rect({x:10,y:10,w:100,h:60}); artforge.toolpath({kind:'pocket', shapes: r, tool:'Flat Ø6 2F', depth:4}); artforge.gcode().length > 0`. Headless: append a `<script>` calling the API to a copy of `dist/index.html` and run Chrome with `--headless=new --dump-dom`.
 
 **Depends on:** `ui/args` (the checks), `core/file` (`KINDS`, `MULTI`), `core/doc`, `core/create`, `core/ops`, `core/dxf`, `core/svg`, `core/tools`, `core/toolpaths`, `core/post`, `core/sim`, `ui/paths-panel` (`simPaths`).
