@@ -16,8 +16,8 @@ test('rotated rect quote follows the edge', () => {
 test('circle shows radius and diameter', () => expect(circleDims({ x: 0, y: 0 }, 20)[0]!).toMatchObject({ t: 'rad', text: 'R20  Ø40' }))
 test('ellipse width and height', () => expect(texts(ellipseDims({ x: 0, y: 0 }, 60, 30) as any)).toEqual(['60', '30']))
 test('polygon and star carry counts', () => {
-  expect((polygonDims({ x: 0, y: 0 }, 25, 5)[0] as any).text).toBe('R25  5 lati')
-  expect(texts(starDims({ x: 0, y: 0 }, 30, 13, 5) as any)).toEqual(['Re 30  5 punte', 'Ri 13'])
+  expect((polygonDims({ x: 0, y: 0 }, 25, 5)[0] as any).text).toBe('R25  5 sides')
+  expect(texts(starDims({ x: 0, y: 0 }, 30, 13, 5) as any)).toEqual(['Ro 30  5 points', 'Ri 13'])
 })
 test('arc radius and swept angle', () => expect(texts(arcDims({ x: 0, y: 0 }, { x: 10, y: 0 }, 10, -270) as any)).toEqual(['R10', '270°']))
 test('polyline lengths and last angle', () => expect(texts(polylineDims([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }]) as any)).toEqual(['10', '10', '90°']))
@@ -42,6 +42,6 @@ test('editing a radius: circle grows, star moves only its inner points', () => {
   expect(bboxOf(c.shapes)!.x1).toBeCloseTo(16); expect(c.dims[0]!.text).toBe('R15  Ø30')
   const st = editDim(starDims({ x: 0, y: 0 }, 30, 13, 5), 1, 20, [star({ x: 0, y: 0 }, 30, 13, 5)])!
   const rs = st.shapes[0]!.pts.map(p => +Math.hypot(p.x, p.y).toFixed(6))
-  expect(new Set(rs)).toEqual(new Set([30, 20])); expect(texts(st.dims as any)).toEqual(['Re 30  5 punte', 'Ri 20'])
+  expect(new Set(rs)).toEqual(new Set([30, 20])); expect(texts(st.dims as any)).toEqual(['Ro 30  5 points', 'Ri 20'])
   expect(editDim(polygonDims({ x: 0, y: 0 }, 25, 5), 0, -1, [polygon({ x: 0, y: 0 }, 25, 5)])).toBeNull()
 })

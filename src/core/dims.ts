@@ -45,13 +45,13 @@ export function ellipseDims(c: Pt, w: number, h: number, angle = 0): Dim[] {
 
 export function polygonDims(c: Pt, r: number, n: number, angle = 0): Dim[] {
   const a0 = Math.PI / 2 + angle * DEG
-  return [{ t: 'rad', c, p: { x: c.x + r * Math.cos(a0), y: c.y + r * Math.sin(a0) }, text: `R${f(r)}  ${n} lati` }]
+  return [{ t: 'rad', c, p: { x: c.x + r * Math.cos(a0), y: c.y + r * Math.sin(a0) }, text: `R${f(r)}  ${n} sides` }]
 }
 
 export function starDims(c: Pt, ro: number, ri: number, n: number, angle = 0): Dim[] {
   const a0 = Math.PI / 2 + angle * DEG, ai = a0 + Math.PI / n
   return [
-    { t: 'rad', c, p: { x: c.x + ro * Math.cos(a0), y: c.y + ro * Math.sin(a0) }, text: `Re ${f(ro)}  ${n} punte` },
+    { t: 'rad', c, p: { x: c.x + ro * Math.cos(a0), y: c.y + ro * Math.sin(a0) }, text: `Ro ${f(ro)}  ${n} points` },
     { t: 'rad', c, p: { x: c.x + ri * Math.cos(ai), y: c.y + ri * Math.sin(ai) }, text: `Ri ${f(ri)}` },
   ]
 }

@@ -1,10 +1,10 @@
 # GOLDEN_STD.md - Universal Development & AI Agent Contract
 
-**Specification Version:** `1.7.0`
+**Specification Version:** `1.9.0`
 
-**Last Updated:** `2026-10-23`
+**Last Updated:** `2026-12-03`
 
-**Standard Identifier:** `STD-AGY-DEV-CONTRACT-V1.7.0`
+**Standard Identifier:** `STD-AGY-DEV-CONTRACT-V1.9.0`
 
 **Central Canonical Repository:** `https://github.com/playloud679/dev_standards`
 
@@ -70,6 +70,8 @@ Prefer boundaries that match the project's behavior and architecture; avoid arbi
 
 | Version | Date | Author / Context | Changes / Additions |
 |---|---|---|---|
+| `1.9.0` | 2026-12-03 | Core Engineering | Added the No Dead Parameters rule (§3): every control a user can change acts, in every case; computations rerun and caches invalidate on their complete input set; a limit is enforced in every mode or labelled as a preference; replaced or ignored values say so; verification by a control sweep; old clients keep a changed meaning only behind an explicit opt-in. Done Definition updated (§12). Physics-first optimization in the Audio DSP & Acoustics addendum (§4, `STD-ADD-ACOUSTICS-V1.1`). |
+| `1.8.0` | 2026-11-30 | Core Engineering | Added the Page Usability rule (§3): no page scrolls in its default or working state at the supported viewports; elastic areas take the space actually left, measured; an action gives feedback at once and shows live output in place; starting or ending a run never makes content vanish, jump or go blank; verification by a click-to-result timeline at the owner's real viewport. Streamlit mechanics in the Streamlit & SaaS addendum (§5); one-line notes in the UI Visual Restraint addendum (§3). |
 | `1.7.0` | 2026-10-23 | Core Engineering | Added the Stable UI rule (§3): the interface is never redrawn or resized by an interaction that does not change it; selection is shown in place or in contextual windows, never in panels that shift the layout; a change reruns only the part it affects. Streamlit mechanics are in the Streamlit & SaaS addendum (§4). |
 | `1.6.0` | 2026-10-07 | Core Engineering | Made the sync check mandatory at every session start, with addenda sync, a compliance read and a recommendation to enforce it with tooling; added the UI Visual Restraint addendum (§15); made per-change branches optional with project-declared trunk-based or task-branch models (§1); added Secrets, External Actions & User Data (§18); made edit-tool rules agent-neutral (§11) and accepted explicit non-default doc layouts (§0); `sync_standards.py` now syncs addenda and detects locally modified copies. |
 | `1.5.0` | 2026-09-29 | Core Engineering | Added the antirez Style (§17): mandatory minimalism, near-zero dependencies, efficiency, and zero complexity, inspired by Salvatore Sanfilippo (antirez), creator of Redis. |
@@ -175,6 +177,24 @@ Stable UI rule: **the interface is never redrawn or resized needlessly.** This i
 - Geometry is fixed by the layout, not by the state: selecting 1, 2 or N items never resizes a chart, table or panel, and never adds or removes a block that pushes the content.
 - Show a selection in place (highlight, ring, check) and let the user read details in contextual windows (tooltips, popovers, dialogs) instead of an inline panel that appears and disappears.
 - Only an action that leaves the current view (navigation, a new run, a changed input of the computation) may rerun the whole application.
+
+Page Usability rule: **pages do not scroll, actions answer at once, and nothing vanishes or jumps.**
+
+- No page scrolls in its default or working state (idle, while a long run works, on its results) at the supported viewports, including the owner's real window. What does not fit goes to tabs, popovers or tooltips; elastic areas (charts, tables) give up height.
+- Size elastic areas from the space actually left, measured in the page, not from a fixed offset that assumes what sits above them: optional notes, notices, tips and wrapped lines vary. Keep a static fallback, and make the measurement idempotent (computed from what surrounds the area, so applying it again changes nothing).
+- An action answers at once: visible feedback (progress, disabled state) within about half a second. A long run shows its live output in the place of what it replaces (the same slot), in view, never below the old content.
+- Starting or ending a run must not make content vanish, jump or go blank. Do not remove elements to make room (size the elastic area instead); keep the old view on screen until the new one replaces it; never insert an empty intermediate render.
+- Verify in a real browser with a timeline from the click to the result: time to first feedback, to live output and to the result; visible elements and the positions of anchor controls throughout. A "does not scroll" check must also measure the unused space under the content, and every user role that sees a different page (guest, signed in, admin) is checked.
+
+No Dead Parameters rule: **every control a user can change acts, in every case.** A control that changes nothing is a defect, not a cosmetic issue.
+
+- A visible, enabled control changes the computation or its visible result in the active mode. One that cannot act there is hidden, or disabled with the reason in its tooltip; a read-only reference value is shown read-only.
+- Every input of a computation reruns it and invalidates its caches: derive the trigger and cache keys from the complete input set (for example the whole goals or settings object), never from a hand-maintained subset that a new field can miss.
+- A control labelled as a limit is enforced in every mode. When nothing satisfies it, show the closest result and name the limit that is broken; a soft preference is labelled as a preference, never as a limit.
+- A typed value the program replaces or ignores (inconsistent, out of range, overridden by a derived value) says so where it is typed.
+- A rerun keeps every user-set value it does not own; an automatic step never resets a field the user changed.
+- Verify with a control sweep: change every control once per mode (and per variant such as load or topology), compare the state, the displayed results, exported data, charts and secondary panels, and explain every control that changed nothing (a limit that is not binding, a view-only effect seen elsewhere) or fix it.
+- When installed clients depend on a control's old, ineffective meaning, keep that meaning for them behind an explicit opt-in field they do not send yet, and give the new meaning to clients that ask for it; never change their results silently.
 
 Primary/base controls must not be hidden in an `Advanced` section. Use `Advanced` only for rare, dangerous, or expert-only controls.
 
@@ -462,6 +482,7 @@ A task is done only when:
 
 - requested behavior is implemented
 - the result follows the antirez style: minimalism, near-zero dependencies, efficiency, zero complexity; unnecessary dependencies and speculative abstraction are rejected
+- every control touched by the change acts in every mode, verified as in §3 No Dead Parameters
 - relevant docs are reviewed and updated where needed; unchanged docs are confirmed accurate
 - affected modules have adequate source comments, dedicated `.md` documentation, and current mappings in `docs/INDEX.md`; §2 post-patch obligations are complete
 - checks appropriate to impact and delivery stage pass as required by §7; full-suite checks pass before integration or release, and any pending integration checks are reported at local handoff
@@ -486,7 +507,7 @@ For firmware, board-support packages, device drivers, and hardware-facing applic
 
 > **antirez style reminder:** minimalism, near-zero dependencies, efficiency, zero complexity. DSP code written under this standard also follows the antirez style; numeric correctness and simplicity reinforce each other.
 
-For acoustic simulators, impedance analyzers, audio test benches, and loudspeaker DSP, apply the [Audio DSP & Acoustics Standard](addenda/AUDIO_DSP_ACOUSTICS.md). It contains physical invariants, resonance extraction, and audio acquisition requirements.
+For acoustic simulators, impedance analyzers, audio test benches, and loudspeaker DSP, apply the [Audio DSP & Acoustics Standard](addenda/AUDIO_DSP_ACOUSTICS.md). It contains physical invariants, resonance extraction, audio acquisition requirements, and physics-first optimization.
 
 ---
 

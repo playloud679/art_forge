@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-14
+
+### Changed
+- **Own post-processors** (`src/postp`, `core/post`): the 247 ArtCAM/Delcam `.con` files are no longer bundled (they are not ours to redistribute). In their place six posts written for ArtForge: `gcode_mm`, `gcode_arc_mm` (still the default), `gcode_inch`, `grbl_mm`, `mach3_mm` (Mach3/Mach4/LinuxCNC, `T…M6` tool change), `hpgl`. They plunge at the plunge rate (`PLUNGE_RATE_MOVE`).
+- **Tool description** `[TOOLDESC]` is plain ASCII (`Ø` → `D`, no brackets), so it is safe inside G-code comments.
+
+### Added
+- **Import your own post-processors** (`ui/posts`, `ui/paths-panel`, `ui/api`): *Toolpaths → G-code → Import .con…* takes one or more ArtCAM `.con` files (e.g. the whole Postp folder of an ArtCAM install), keeps them in the browser (localStorage `artforge.posts`) and lists them with ★; *Remove* deletes an imported one. Files that are not posts are refused. Scripting: `artforge.addPost(name, text)`, `artforge.removePost(name)`.
+- **GitHub Pages** (`.github/workflows/pages.yml`): every push to `main` runs the tests, builds and publishes the app at https://playloud679.github.io/art_forge/.
+- **Docs/Test**: `core/post`, `ui/api`, `ui/paths-panel` docs, README; tests moved to the new posts, a new test for plunge rate, ASCII comments and `isPost`; every bundled post must now give output. `GOLDEN_STD.md` 1.9.0 and `UI_VISUAL_RESTRAINT` 1.1 synced. `VERSION`, `package.json`, README badge set to 0.16.0. Validation: `npm test` 181/181, `npm run build` ok (no Delcam text in `dist/index.html`); headless Chrome from `file://`: 6 bundled posts, default G-code starts `G21G90G17`, an ArtCAM Axyz post imported via `addPost` → listed «★ Axyz_MultiTool_MM», G-code 37 lines, stored; *Remove* enabled on it, after removal back to 6 posts with `gcode_arc_mm` selected and *Remove* disabled; non-post text refused; bundled post not removable.
+
+## [0.15.0] - 2026-11-06
+
+### Added
+- **XY (trochoidal) strategy for pockets and profiles** (`core/toolpath`, `ui/paths-panel`): *Strat.* Z / XY. With XY each layer is as deep as the cutting length: the tool enters with a helix (one *Pass.* per turn, a hole 0.2 × Ø wider than the tool so the chips get out), then advances along the line with small loops, *Passo XY* mm per turn, in a slot 1.2 × Ø wide whose edge is exactly on the wall. Pockets are cleared with such slots from the middle outwards, linked by short trochoidal moves. Tabs, allowance, finishing laps and spring pass work as before. Also from the scripting API (`strategy: 'xy'`, `xyStep`).
+- **Cutting length in the library** (`core/tools`): every tool has `fluteLen` (flat/ball 3 × Ø within 4–30 mm, drills 6 × Ø, V bits their cone); editable as *Tagl.*; the 3D cutter uses it.
+- **Suggested trochoid step** (`core/tools.cutData.xyStep`): from the deflection at full cutting length with chip thinning, within 0.05 mm … 0.1 × Ø — e.g. Ø6 in MDF 0.6 mm.
+- **Deselect toolpaths** (`ui/paths-panel`): a click on the empty part of the toolpath list clears the toolpath and vector selection.
+- **English interface** (`index.html`, all `ui/*` panels, `core` messages): every label, tooltip, status and error message is in English; library tools are named `Flat Ø6 2F`, `Ball Ø6 2F`, `V-bit 90° Ø12`, `Drill Ø5 2F` (the scripting API looks tools up by these names); materials, operation names (`KIND_LABEL`), quote texts (`sides`, `points`, `Ro`/`Ri`) and the manual tool change comments in the G-code (`(TOOL CHANGE: FIT … - ZERO Z - RESUME)`) too. Numbers use the dot as decimal separator. Saved projects open as before (tool names inside them are kept).
+- **Toolpath → vectors** (`ui/paths-panel`): selecting a toolpath in the list also selects on the canvas the vectors it was made from.
+- **Docs/Test**: `core/toolpath`, `core/tools`, `core/types`, `core/sim`, `ui/paths-panel`, `ui/view3d`, `ui/api`, `ui/tool-library` docs; `tests/xy.test.ts` (6 tests). `VERSION`, `package.json`, README badge set to 0.15.0.
+
 ## [0.14.5] - 2026-11-06
 
 ### Added

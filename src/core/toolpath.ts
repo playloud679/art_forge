@@ -2,6 +2,7 @@
 import ClipperLib from 'clipper-lib'
 import type { Move, OpParams, Poly, Pt, Shape, Toolpath } from './types'
 import { computeFaces, defaultAreas } from './faces'
+import { fluteLength } from './tools'
 
 const SCALE = 1000
 /** Peck drilling: the tool comes back down fast to this far (mm) above the bottom already drilled. */
@@ -219,11 +220,64 @@ export function effectiveMulti(p: OpParams, polys: Poly[]) {
   return hasNesting(polys) ? 'evenodd' : 'separate'
 }
 
+/** Trochoid loop radius as a fraction of the tool diameter: the hole and the slot are 2 × 0.1 × Ø wider than the tool. */
+export const TROCH_R = 0.1
+/** Segments per turn of a helix or trochoid loop. */
+const LOOP_SEG = 16
+
+/**
+ * Helical entry: circles of radius rt around c from c + (rt, 0) at zTop, down `pitch` per turn to z, then one more turn at
+ * z to flatten the bottom. The hole is 2·rt wider than the tool, so chips can leave. ccw = climb (spindle clockwise).
+ */
+export function helixMoves(c: Pt, rt: number, zTop: number, z: number, pitch: number, ccw: boolean): Move[] {
+  const turns = Math.max(1, Math.ceil((zTop - z) / pitch - 1e-9)), n = (turns + 1) * LOOP_SEG, out: Move[] = []
+  for (let i = 1; i <= n; i++) {
+    const a = (ccw ? 2 : -2) * Math.PI * i / LOOP_SEG
+    out.push({ kind: 'feed', x: c.x + rt * Math.cos(a), y: c.y + rt * Math.sin(a), z: zTop + (z - zTop) * Math.min(1, i / (turns * LOOP_SEG)) })
+  }
+  return out
+}
+
+/**
+ * Trochoidal cut along a path (a closed one back to its start): the tool runs on circles of radius rt — in the page's
+ * frame, each starting and ending at c + (rt, 0) — whose centre c advances along the path at most `step` per turn, so the
+ * chip stays thin and the slot is 2·rt wider than the tool. `zAt(s)`: depth with the centre at arc length s (tabs); a
+ * change of depth is a vertical move. Starts where `helixMoves` ends (centre = the path's first point).
+ */
+export function trochoidMoves(path: Poly, closed: boolean, rt: number, step: number, ccw: boolean, zAt: (s: number) => number): Move[] {
+  const P = closed ? [...path, path[0]!] : path, cum = [0]
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1]! + Math.hypot(P[i]!.x - P[i - 1]!.x, P[i]!.y - P[i - 1]!.y))
+  const L = cum[cum.length - 1]!, loops = Math.max(1, Math.ceil(L / step - 1e-9)), out: Move[] = []
+  let seg = 0, z = zAt(0)
+  for (let i = 1; i <= loops * LOOP_SEG; i++) {
+    const s = (L * i) / (loops * LOOP_SEG), a = (ccw ? 2 : -2) * Math.PI * i / LOOP_SEG
+    while (seg < cum.length - 2 && cum[seg + 1]! < s) seg++
+    const A = P[seg]!, B = P[seg + 1] ?? A, l = cum[seg + 1]! - cum[seg]!, f = l > 0 ? (s - cum[seg]!) / l : 0
+    const q = { x: A.x + f * (B.x - A.x) + rt * Math.cos(a), y: A.y + f * (B.y - A.y) + rt * Math.sin(a) }, zn = zAt(s)
+    if (zn !== z) { const o = out[out.length - 1]; if (o) out.push({ kind: zn < z ? 'plunge' : 'feed', x: o.x, y: o.y, z: zn }); z = zn }
+    out.push({ kind: 'feed', ...q, z })
+  }
+  return out
+}
+
 export function generate(shapes: Shape[], p: OpParams): Toolpath {
   const r = p.tool.diameter / 2
   const moves: Move[] = []
   // where the tool is: the last move, or the page origin before the first one
   const at = (): Pt => moves.length ? moves[moves.length - 1]! : { x: 0, y: 0 }
+  // 'xy' strategy (trochoidal): layers as deep as the cutting length; each entered with a helix and cut with small loops
+  // of radius `rt` advancing `step` per turn, in a slot a little wider than the tool (2·rt)
+  const xy = p.strategy === 'xy' && (p.kind === 'pocket' || p.kind === 'profile-out' || p.kind === 'profile-in')
+  const step = Math.min(r, Math.max(0.01, p.xyStep ?? 0.1 * p.tool.diameter)), rt = Math.max(TROCH_R * p.tool.diameter, step)
+  const ccw = p.dir !== 'conv'
+  const layers = xy ? depthLevels(p.depth, fluteLength(p.tool)) : []
+  const pitch = Math.max(0.05, Math.min(p.passDepth, fluteLength(p.tool)))
+  const up = () => { const l = moves[moves.length - 1]; if (l && l.z !== p.safeZ) moves.push({ kind: 'rapid', x: l.x, y: l.y, z: p.safeZ }) }
+  /** Up to safe Z, over c + (rt, 0), down to zTop, then the helix down to z: a hole 2·rt wider than the tool, around c. */
+  const enter = (c: Pt, zTop: number, z: number) => {
+    up()
+    moves.push({ kind: 'rapid', x: c.x + rt, y: c.y, z: p.safeZ }, { kind: 'plunge', x: c.x + rt, y: c.y, z: zTop }, ...helixMoves(c, rt, zTop, z, pitch, ccw))
+  }
   const closed = shapes.filter(s => s.closed && s.pts.length >= 3).map(s => s.pts)
   const levels = depthLevels(p.depth, p.passDepth)
   const mode = effectiveMulti(p, closed)
@@ -283,7 +337,33 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
     // one separate piece at a time (an outline with its islands), all its levels, nearest piece first
     const pieces = areas.flatMap(a => (a.length > 1 ? components(a) : [a]))
     nearestFirst(pieces, nearestVertex, polys => {
-      levels.forEach((z, li) => {
+      // trochoidal: centre lines from the wall inwards, S apart (each slot 2·rt + D wide overlaps the next by 0.2·D); where
+      // the next one vanishes but the middle is still wider than a slot, one more line half a slot further in
+      const W = p.tool.diameter + 2 * rt, S = W - 0.2 * p.tool.diameter
+      const lev: Poly[][] = []
+      if (xy) for (let g = offsetPolys(polys, -r - rt - allow).filter(q => q.length > 2); g.length; ) {
+        lev.push(g)
+        const next = offsetPolys(g, -S).filter(q => q.length > 2)
+        const extra = offsetPolys(g, -W / 2).filter(h => h.length > 2 && area(h) > 0 && !next.some(q => area(q) > 0 && inPoly(q[0]!, h)))
+        g = [...next, ...extra]
+      }
+      if (lev.length) {
+        // inside out: a line with no line inside it is entered with a helix; the others are reached from the previous one
+        // by a short trochoidal link (or a helix when that one is far), so the tool always cuts into a slot
+        const seed = lev.map((g, k) => g.map(q => area(q) > 0 && !(lev[k + 1] ?? []).some(h => area(h) > 0 && inPoly(h[0]!, q))))
+        layers.forEach((zb, li) => {
+          const zTop = li ? layers[li - 1]! : 0
+          let c: Pt | null = null                          // centre of the last loop
+          for (let k = lev.length - 1; k >= 0; k--) nearestFirst(lev[k]!.map((g, i) => ({ g, seed: seed[k]![i]! })), (x, q) => nearestVertex([x.g], q), x => {
+            const ring = startNear(orient(x.g, area(x.g) > 0, p.dir), c ?? at()), s0 = ring[0]!
+            if (x.seed || !c || Math.hypot(s0.x - c.x, s0.y - c.y) > 1.5 * S) enter(s0, zTop, zb)
+            else moves.push(...trochoidMoves([c, s0], false, rt, step, ccw, () => zb))
+            moves.push(...trochoidMoves(ring, true, rt, step, ccw, () => zb))
+            c = s0
+          }, at)
+          up()
+        })
+      } else levels.forEach((z, li) => {
         const o: RingOpts = { ...NO_EXTRAS, zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0 }
         let rings = offsetPolys(polys, -r - allow)
         while (rings.length) {
@@ -329,8 +409,22 @@ export function generate(shapes: Shape[], p: OpParams): Toolpath {
     // inside it is still to cut, so holes are cut before the outline that frees the part
     const inside = (a: number, b: number) => srcs[a]!.closed && srcs[b]!.closed && Math.abs(area(srcs[a]!.pts)) < Math.abs(area(srcs[b]!.pts)) && inPoly(srcs[a]!.pts[0]!, srcs[b]!.pts)
     const entry = (k: number, q: Pt) => Math.min(Infinity, ...rough.filter(g => g.src === k && g.ring.length).map(g => Math.hypot(g.ring[0]!.x - q.x, g.ring[0]!.y - q.y)))
+    // trochoidal: the loops' centre line rt beyond the roughing contour, so the slot's inner edge is on it; one helix per layer
+    // at the start (moved past a tab), tabs widened by rt (the loops reach that far along the line)
+    const lines = xy ? ringsAt(delta + Math.sign(delta) * (allow + rt)) : []
+    const tabsNear = (ring: Poly) => { const L = perimeter(ring, true); return centres.map(q => nearestS(ring, true, q)).filter(n => n.d <= allow + rt + 0.01).flatMap(n => wrapIv(n.s - len / 2 - rt, n.s + len / 2 + rt, L)) }
     nearestFirst(srcs.map((_, k) => k), entry, k => {
-      levels.forEach((z, li) => rough.forEach(({ ring, closed: c, src }, ri) => {
+      const mine = lines.filter(g => g.src === k && g.ring.length > 2)
+      if (mine.length) for (const g of mine) {
+        let ring = startNear(g.ring, at()), tabs = tabsNear(ring)
+        const inTab = tabs.find(([a, b]) => a <= 1e-9 && b > 0)
+        if (inTab) { ring = startNear(ring, pointAtS(ring, true, inTab[1] + 0.01)); tabs = tabsNear(ring) }
+        layers.forEach((zb, li) => {
+          enter(ring[0]!, li ? layers[li - 1]! : 0, zb)
+          moves.push(...trochoidMoves(ring, true, rt, step, ccw, s => tabs.some(([a, b]) => s > a && s < b) ? Math.max(zb, tabZ) : zb))
+        })
+        up()
+      } else levels.forEach((z, li) => rough.forEach(({ ring, closed: c, src }, ri) => {
         if (src === k && ring.length > 1) moves.push(...ringMoves(ring, z, p, c, { zTop: li ? levels[li - 1]! : 0, ramp: p.ramp ?? 0, tabs: roughTabs[ri]!, tabZ }))
       }))
       for (let n = 0; n < laps; n++) finish.forEach(({ ring, closed: c, src }, ri) => {

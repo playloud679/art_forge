@@ -14,5 +14,5 @@ export const feedUnit = {
   /** A number typed by the user back to mm/min. */
   read(v: number) { return perSec ? v * 60 : v },
   /** A feed in mm/min as text with its unit, e.g. «15,5 mm/s». */
-  text(mmMin: number) { return `${feedUnit.show(mmMin).toLocaleString('it-IT')} ${feedUnit.label}` },
+  text(mmMin: number) { return `${feedUnit.show(mmMin).toLocaleString('en-GB')} ${feedUnit.label}` },
 }

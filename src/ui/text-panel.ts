@@ -26,15 +26,15 @@ export function mountTextPanel(doc: Doc) {
 
   /** Installed fonts, one per family (its regular style when there is one). */
   async function loadSystem(): Promise<boolean> {
-    if (!w.queryLocalFonts) { say('Questo browser non dà accesso ai font del computer: usa «Apri…» con un file .ttf.'); return false }
+    if (!w.queryLocalFonts) { say('This browser gives no access to the computer’s fonts: use «Open…» with a .ttf file.'); return false }
     let list: LocalFont[]
-    try { list = await w.queryLocalFonts() } catch { say('Accesso ai font negato: usa «Apri…» con un file .ttf.'); return false }
+    try { list = await w.queryLocalFonts() } catch { say('Access to the fonts denied: use «Open…» with a .ttf file.'); return false }
     const byFamily = new Map<string, LocalFont>()
     for (const f of list) { const cur = byFamily.get(f.family); if (!cur || /^(regular|normal|roman|book)$/i.test(f.style)) byFamily.set(f.family, f) }
     const fams = [...byFamily.values()].sort((a, b) => a.family.localeCompare(b.family))
     for (const f of fams) addOption('sys:' + f.postscriptName, f.family, async () => (await f.blob()).arrayBuffer())
     if (!sel.value) sel.value = [...fonts.keys()].find(k => /^sys:Arial/i.test(k)) ?? (fams[0] ? 'sys:' + fams[0].postscriptName : '')
-    say(`${fams.length} font del computer. I font .otf con contorni CFF non sono supportati.`)
+    say(`${fams.length} computer fonts. .otf fonts with CFF outlines are not supported.`)
     return fams.length > 0
   }
 
@@ -44,26 +44,26 @@ export function mountTextPanel(doc: Doc) {
   file.addEventListener('change', async () => {
     const f = file.files?.[0]; file.value = ''; if (!f) return
     const buf = await f.arrayBuffer()
-    try { const font = parseFont(buf); addOption('file:' + f.name, f.name.replace(/\.(ttf|ttc)$/i, ''), async () => buf, true); fonts.get('file:' + f.name)!.font = font; say(`Font caricato: ${f.name}`) }
+    try { const font = parseFont(buf); addOption('file:' + f.name, f.name.replace(/\.(ttf|ttc)$/i, ''), async () => buf, true); fonts.get('file:' + f.name)!.font = font; say(`Font loaded: ${f.name}`) }
     catch (e) { say((e as Error).message) }
   })
 
   $('tins').addEventListener('click', async () => {
     const text = $<HTMLTextAreaElement>('ttext').value
-    if (!text.trim()) return say('Scrivi il testo da inserire')
-    if (!sel.value && !(w.queryLocalFonts && await loadSystem())) return say('Scegli un font: «Sistema» o «Apri…» un file .ttf')
+    if (!text.trim()) return say('Type the text to insert')
+    if (!sel.value && !(w.queryLocalFonts && await loadSystem())) return say('Choose a font: «System» or «Open…» a .ttf file')
     const entry = fonts.get(sel.value); if (!entry) return
     try { entry.font ??= parseFont(await entry.load()) }
     catch (e) { return say(`${sel.selectedOptions[0]?.textContent}: ${(e as Error).message}`) }
     const h = parseFloat($<HTMLInputElement>('th').value)
-    if (!(h > 0)) return say('L’altezza deve essere positiva')
+    if (!(h > 0)) return say('The height must be positive')
     const shapes = textShapes(entry.font, text, { height: h, spacing: parseFloat($<HTMLInputElement>('tsp').value) || 0, align: $<HTMLSelectElement>('talign').value as 'left' | 'center' | 'right' })
     const b = bboxOf(shapes)
-    if (!b) return say('Nessuno di questi caratteri è nel font scelto')
+    if (!b) return say('None of these characters is in the chosen font')
     // centred on the page
     const dx = doc.page.w / 2 - (b.x0 + b.x1) / 2, dy = doc.page.h / 2 - (b.y0 + b.y1) / 2
     for (const s of shapes) s.pts = s.pts.map(q => ({ x: q.x + dx, y: q.y + dy }))
     doc.checkpoint(); doc.add(shapes); doc.emit()
-    say(`Testo inserito: ${shapes.length} vettori, ${(b.x1 - b.x0).toFixed(1)} × ${(b.y1 - b.y0).toFixed(1)} mm`)
+    say(`Text inserted: ${shapes.length} vectors, ${(b.x1 - b.x0).toFixed(1)} × ${(b.y1 - b.y0).toFixed(1)} mm`)
   })
 }

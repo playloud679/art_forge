@@ -8,7 +8,7 @@ import { icon } from './icons'
 import { feedUnit } from './units'
 
 const MACHINE_KEY = 'artforge.machine'
-const fmt = (n: number) => n.toLocaleString('it-IT')
+const fmt = (n: number) => n.toLocaleString('en-GB')
 
 export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void, current: () => { name: string; shape?: ToolShape; depth: number }) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -35,7 +35,7 @@ export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void,
   mat.addEventListener('change', () => { doc.page = { ...doc.page, mat: mat.value }; doc.emit() })
 
   for (const s of Object.keys(SHAPE_LABEL) as ToolShape[]) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.dataset.s = s; b.title = `Frese ${SHAPE_LABEL[s].toLowerCase()}`
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.dataset.s = s; b.title = `${SHAPE_LABEL[s]} cutters`
     b.setAttribute('role', 'radio'); b.innerHTML = icon('tool-' + s, 22) + `<span>${SHAPE_LABEL[s]}</span>`
     b.addEventListener('click', () => { shape = s; render() }); shapes.append(b)
   }
@@ -45,15 +45,15 @@ export function mountToolLibrary(doc: Doc, apply: (t: Tool, c: CutData) => void,
     const m = materialById(doc.page.mat), cur = current()
     mat.value = m.id
     shapes.querySelectorAll<HTMLButtonElement>('.op').forEach(b => { const on = b.dataset.s === shape; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) })
-    $('tlunit').textContent = `giri · ${feedUnit.label}`
+    $('tlunit').textContent = `rpm · ${feedUnit.label}`
     list.replaceChildren()
     const stick = parseFloat($<HTMLInputElement>('tlstick').value) || undefined
     for (const t of LIBRARY.filter(x => x.shape === shape)) {
       // the cutter sticks out at least as far as it has to go down (plus 1 mm), whatever is typed
       const L = Math.max(stick ?? defaultStickout(t.diameter), cur.depth + 1), c = cutData(t, m, machine, L)
       const row = document.createElement('div'); row.className = 'tprow' + (t.name === cur.name ? ' sel' : ''); row.setAttribute('role', 'option')
-      row.title = `${t.name} in ${m.name}: ${fmt(c.spindle)} giri/min, avanzamento ${feedUnit.text(c.feed)}, tuffo ${feedUnit.text(c.plunge)}, passata ${fmt(c.pass)} mm` +
-        (t.shape === 'drill' ? '' : `\nFlessione stimata ${c.deflection.toFixed(3).replace('.', ',')} mm con ${fmt(L)} mm di sporgenza` + (c.limited ? ' — passata/avanzamento ridotti per tenerla entro 0,02 mm' : ''))
+      row.title = `${t.name} in ${m.name}: ${fmt(c.spindle)} rpm, feed ${feedUnit.text(c.feed)}, plunge ${feedUnit.text(c.plunge)}, pass ${fmt(c.pass)} mm` + (c.xyStep ? `, trochoidal: ${fmt(c.xyStep)} mm per turn at full cutting length (${fmt(t.fluteLen ?? 0)} mm)` : '') +
+        (t.shape === 'drill' ? '' : `\nEstimated deflection ${c.deflection.toFixed(3)} mm with ${fmt(L)} mm stickout` + (c.limited ? ' — pass/feed reduced to keep it within 0.02 mm' : ''))
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = t.name
       const v = document.createElement('span'); v.className = 'tlv'; v.textContent = `${c.limited ? '⇣ ' : ''}${fmt(c.spindle)} · ${fmt(feedUnit.show(c.feed))}`
       row.append(nm, v)

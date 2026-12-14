@@ -12,7 +12,7 @@ import { jobOf, makeToolpath, movesOf, originOf, pathLengths, sortOps, toRuntime
 import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById } from '../core/tools'
 import type { OpParams, Page, Pt, Shape, Tool, ToolpathDef } from '../core/types'
 import { simPaths } from './paths-panel'
-import { DEFAULT_POST, postTexts } from './posts'
+import { DEFAULT_POST, addPost, postNames, postTexts, removePost } from './posts'
 import { version } from '../../package.json'
 
 /** What `toolpath()` takes: the kind, the vectors (ids, default all), a library tool name or a full Tool, the depth; the rest is optional. */
@@ -111,6 +111,7 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
         stepover: c.stepover, safeZ: 5, ...rest, kind, depth, passDepth: rest.passDepth ?? Math.min(c.pass, depth),
         tool: { ...t, spindle: spindle ?? c.spindle, feed: feed ?? c.feed, plunge: plunge ?? c.plunge },
         ...(kind === 'vcarve' && rest.vAngle === undefined && t.angle ? { vAngle: t.angle } : {}),
+        ...(rest.strategy === 'xy' && rest.xyStep === undefined && c.xyStep > 0 ? { xyStep: c.xyStep } : {}),
       }
       const def = makeToolpath(src, p, name)
       if (!movesOf(def).length) fail('the toolpath is empty: open vectors, or the tool is too wide')
@@ -125,7 +126,11 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     optimize() { commit(() => { doc.toolpaths = sortOps(doc.toolpaths) }); return doc.toolpaths.map(summary) },
 
     // ---- output ----
-    posts: () => Object.keys(postTexts).map(n => n.replace(/\.con$/i, '')).sort((a, b) => a.localeCompare(b)),
+    posts: () => postNames().map(n => n.replace(/\.con$/i, '')),
+    /** Import an ArtCAM post-processor (.con text) under `name`, kept in this browser; returns its name for gcode(). */
+    addPost(name: string, text: string) { try { return addPost(name, text).name.replace(/\.con$/i, '') } catch (e) { return fail((e as Error).message) } },
+    /** Remove an imported post-processor; false for a bundled one (it stays), throws for an unknown name. */
+    removePost: (name: string) => removePost(findPost(name)),
     /**
      * G-code of the given toolpaths (default all, in list order) through a post-processor (name from posts()), chained in
      * one program. `pause`: stop for a manual tool change (M5, M0, M3) at every change of tool; G-code posts without a

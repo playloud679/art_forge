@@ -48,6 +48,8 @@ export function parseCon(text: string): PostConfig {
 /** `pause`: change tools by hand — stop and wait for the operator at every tool change, even when the post has a TOOLCHANGE block. */
 export interface PostJob { fileName: string; xSize: number; ySize: number; zMaterial: number; safeZ: number; pause?: boolean }
 
+/** True when the text is a usable post-processor: it says how to write at least a rapid or a feed move. */
+export const isPost = (cfg: PostConfig) => !!(cfg.moves['RAPID_RATE_MOVE'] || cfg.moves['FEED_RATE_MOVE'])
 /** True when the post writes ISO G-code (rapids are G0/G00), so M0/M5/M3 and (comments) are understood. */
 export const isGcode = (cfg: PostConfig) => /G0?0(?!\d)/i.test(cfg.moves['RAPID_RATE_MOVE'] ?? '')
 /** Text safe inside a G-code (comment): ASCII, no parentheses or brackets. */
@@ -100,7 +102,7 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
   const home = first?.moves[0]
   const base = (tp: Toolpath): Record<string, number | string> => ({
     S: tp.tool.spindle, F: tp.tool.feed * k, FP: tp.tool.plunge * k, FC: tp.tool.feed * k, T: tp.tool.number ?? 1,
-    TOOLDESC: `${tp.tool.name} D${tp.tool.diameter}`, TOOLPATHNAME: tp.name, FILENAME: job.fileName,
+    TOOLDESC: plain(`${tp.tool.name} D${tp.tool.diameter}`), TOOLPATHNAME: tp.name, FILENAME: job.fileName,
     XSIZE: job.xSize * k, YSIZE: job.ySize * k, ZMATERIAL: job.zMaterial * k, SZ: job.safeZ * k,
     XH: (home?.x ?? 0) * k, YH: (home?.y ?? 0) * k, ZH: job.safeZ * k,
   })
@@ -118,7 +120,7 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
     const prev = paths[ti - 1]
     if (ti === 0) {
       for (const l of cfg.lists['START'] ?? []) emit(l, vars)
-      if (manual) raw(`(UTENSILE ${toolLabel(tp)})`)
+      if (manual) raw(`(TOOL ${toolLabel(tp)})`)
     } else if ((tp.tool.number ?? 1) !== (prev!.tool.number ?? 1)) {
       if (manual) {
         // up to safe Z, spindle off, wait for the operator (cycle start resumes), spindle on at the new speed, let it spin up
@@ -127,7 +129,7 @@ export function runPost(cfg: PostConfig, paths: Toolpath[], job: PostJob): strin
         delete last['Z']                                   // write Z even if already there: the operator's hands go near the tool
         if (up && end) { const l = expand(up, { ...vars, X: end.x * k, Y: end.y * k, Z: job.safeZ * k }); if (l.trim() && l !== out[out.length - 1]) out.push(l) }
         raw('M5')
-        raw(`(CAMBIO UTENSILE: MONTA ${toolLabel(tp)} - AZZERA Z - RIPRENDI)`)
+        raw(`(TOOL CHANGE: FIT ${toolLabel(tp)} - ZERO Z - RESUME)`)
         raw('M0')
         raw(`S${Math.round(tp.tool.spindle)}M3`)
         raw('G4P3')

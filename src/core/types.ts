@@ -18,7 +18,8 @@ export interface Move { kind: MoveKind; x: number; y: number; z: number }
 /** Tool shapes: flat end mill, ball nose, V bit, drill. */
 export type ToolShape = 'flat' | 'ball' | 'vbit' | 'drill'
 /** A cutting tool; `shape` (flat when absent), `flutes` and the V bit's included `angle` come from the library (0.12.0). */
-export interface Tool { name: string; diameter: number; spindle: number; feed: number; plunge: number; number?: number; shape?: ToolShape; flutes?: number; angle?: number }
+/** `fluteLen`: cutting length in mm (absent = `core/tools.fluteLength` default). */
+export interface Tool { name: string; diameter: number; spindle: number; feed: number; plunge: number; number?: number; shape?: ToolShape; flutes?: number; angle?: number; fluteLen?: number }
 
 export interface Toolpath { name: string; tool: Tool; moves: Move[] }
 
@@ -55,6 +56,10 @@ export interface OpParams {
   vAngle?: number
   /** V-carve: distance in mm between successive inward contours (0.1 by default; smaller = smoother, slower). */
   vStep?: number
+  /** Pockets and profiles in/out: 'z' (default) = layers of `passDepth`, each cleared across; 'xy' = trochoidal: layers as deep as the cutting length, each entered with a helix (pitch `passDepth`) and cut with small loops advancing `xyStep` per turn, in a slot a little wider than the tool. */
+  strategy?: 'z' | 'xy'
+  /** 'xy' strategy: advance per loop in mm, at most the tool radius. */
+  xyStep?: number
 }
 
 /** A toolpath as stored in the document: its settings and a snapshot of the vectors it was made from. */

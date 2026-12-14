@@ -73,16 +73,16 @@ function cleanParams(o: any): OpParams {
  */
 export function parseProject(text: string): ProjectFile {
   let o: any
-  try { o = JSON.parse(text) } catch { throw new Error('Il file non è un progetto ArtForge (non è leggibile).') }
-  if (!o || (o.format !== FILE_FORMAT && !LEGACY_FORMATS.includes(o.format))) throw new Error('Il file non è un progetto ArtForge.')
-  if (!isNum(o.version) || o.version > FILE_VERSION) throw new Error('Il file è stato creato con una versione più recente di ArtForge.')
+  try { o = JSON.parse(text) } catch { throw new Error('The file is not an ArtForge project (it cannot be read).') }
+  if (!o || (o.format !== FILE_FORMAT && !LEGACY_FORMATS.includes(o.format))) throw new Error('The file is not an ArtForge project.')
+  if (!isNum(o.version) || o.version > FILE_VERSION) throw new Error('The file was made with a newer version of ArtForge.')
 
   const shapes = (Array.isArray(o.shapes) ? o.shapes : []).map(cleanShape).filter((s: Shape | null): s is Shape => !!s)
   const toolpaths: ToolpathDef[] = (Array.isArray(o.toolpaths) ? o.toolpaths : []).flatMap((t: any) => {
     if (!t || typeof t !== 'object') return []
     const source = (Array.isArray(t.source) ? t.source : []).map(cleanShape).filter((s: Shape | null): s is Shape => !!s)
     if (!source.length) return []
-    return [{ id: isNum(t.id) ? t.id : -1, name: typeof t.name === 'string' && t.name ? t.name : 'Percorso', params: cleanParams(t.params), source, visible: t.visible !== false }]
+    return [{ id: isNum(t.id) ? t.id : -1, name: typeof t.name === 'string' && t.name ? t.name : 'Toolpath', params: cleanParams(t.params), source, visible: t.visible !== false }]
   })
 
   // unique ids everywhere, and the id counter moved past the largest one in the file

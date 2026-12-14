@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { generate, depthLevels } from '../src/core/toolpath'
-import { parseCon, runPost } from '../src/core/post'
+import { isPost, parseCon, runPost } from '../src/core/post'
 import type { OpParams, Shape } from '../src/core/types'
 
 const tool = { name: 'EM6', diameter: 6, spindle: 12000, feed: 1000, plunge: 300 }
@@ -22,8 +22,8 @@ test('pocket produces several rings per level', () => {
   expect(tp.moves.filter(m => m.kind === 'plunge').length).toBeGreaterThan(4)
 })
 
-test('Axyz post-processor emits modal G-code', () => {
-  const cfg = parseCon(readFileSync('src/postp/axyz.con', 'utf8'))
+test('Mach3 post-processor emits numbered G-code', () => {
+  const cfg = parseCon(readFileSync('src/postp/mach3_mm.con', 'utf8'))
   const nc = runPost(cfg, [generate([square], params('profile-on'))], { fileName: 't', xSize: 50, ySize: 50, zMaterial: 6, safeZ: 5 })
   console.log(nc.split(/\r?\n/).slice(0, 25).join('\n'))
   expect(nc).toContain('G1')
@@ -41,7 +41,7 @@ test('all bundled post-processors generate non-empty output', () => {
     if (nc.trim().length < 20) bad.push(f)
   }
   console.log(files.length, 'posts, empty:', bad)
-  expect(bad.length).toBeLessThan(files.length * 0.1)
+  expect(bad).toEqual([])
 })
 
 import { regionOf } from '../src/core/toolpath'
@@ -98,4 +98,16 @@ test('regionOf combines polygons', () => {
   expect(regionOf([p(box(0, 0, 50, 50)), p(box(30, 0, 80, 50))], 'intersect')).toHaveLength(1)
   expect(regionOf([p(box(0, 0, 10, 10)), p(box(40, 0, 50, 10))], 'intersect')).toHaveLength(0)
   expect(regionOf([p(box(0, 0, 60, 60)), p(box(20, 20, 40, 40))], 'evenodd')).toHaveLength(2)   // outer ring + hole
+})
+
+test('bundled posts: plunges at the plunge rate, ASCII tool comments; isPost rejects other text', () => {
+  const tp = generate([square], params('profile-out'))
+  tp.tool = { ...tp.tool, name: 'Flat Ø6 (2F)', feed: 1200, plunge: 300 }
+  const nc = runPost(parseCon(readFileSync('src/postp/gcode_mm.con', 'utf8')), [tp], { fileName: 't', xSize: 50, ySize: 50, zMaterial: 6, safeZ: 5 })
+  expect(nc).toMatch(/G1[^\n]*Z-[\d.]+F300/)
+  expect(nc).toContain('F1200')
+  const m3 = runPost(parseCon(readFileSync('src/postp/mach3_mm.con', 'utf8')), [tp], { fileName: 't', xSize: 50, ySize: 50, zMaterial: 6, safeZ: 5 })
+  expect(m3).toContain('(Flat D6 2F D6)')
+  expect(isPost(parseCon(readFileSync('src/postp/hpgl.con', 'utf8')))).toBe(true)
+  expect(isPost(parseCon('hello\nDESCRIPTION = "x"'))).toBe(false)
 })

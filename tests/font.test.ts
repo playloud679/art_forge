@@ -70,7 +70,7 @@ describe.skipIf(!existsSync(ARIAL))('a real TrueType font (Arial, macOS)', () =>
 })
 
 describe('parseFont refuses what it cannot read', () => {
-  it('not a font', () => { expect(() => parseFont(new Uint8Array(64).buffer)).toThrow(/non è un font/) })
+  it('not a font', () => { expect(() => parseFont(new Uint8Array(64).buffer)).toThrow(/not a (TrueType )?font/) })
   it.skipIf(!existsSync(OTF))('a collection opens on its first font', () => {
     const b = readFileSync(OTF)
     try { expect(parseFont(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).unitsPerEm).toBeGreaterThan(0) }

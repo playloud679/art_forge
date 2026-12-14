@@ -20,13 +20,13 @@ const ed = new Editor($<HTMLCanvasElement>('cv'), doc)
 
 // ---------- toolbar ----------
 const TOOLS: [Tool, string, string, string, string?][] = [
-  ['select', 'select', 'Seleziona (V)', 'Seleziona'], ['node', 'node', 'Modifica nodi (N)', 'Nodi'], ['polyline', 'polyline', 'Polilinea (P) — Invio per finire, C per chiudere', 'Polilinea'],
-  ['rect', 'rect', 'Rettangolo (R)', 'Rettangolo'], ['rectc', 'rectc', 'Rettangolo dal centro (Maiusc+R)', 'Rett. dal centro'], ['circle', 'circle', 'Cerchio (C)', 'Cerchio'], ['ellipse', 'ellipse', 'Ellisse (E)', 'Ellisse'], ['polygon', 'polygon', 'Poligono (G)', 'Poligono'],
-  ['star', 'star', 'Stella (S) — trascina dal centro', 'Stella'], ['arc', 'arc', 'Arco per 3 punti (A): inizio, fine, punto sull’arco', 'Arco'],
+  ['select', 'select', 'Select (V)', 'Select'], ['node', 'node', 'Edit nodes (N)', 'Nodes'], ['polyline', 'polyline', 'Polyline (P) — Enter to finish, C to close', 'Polyline'],
+  ['rect', 'rect', 'Rectangle (R)', 'Rectangle'], ['rectc', 'rectc', 'Rectangle from centre (Shift+R)', 'Rect. from centre'], ['circle', 'circle', 'Circle (C)', 'Circle'], ['ellipse', 'ellipse', 'Ellipse (E)', 'Ellipse'], ['polygon', 'polygon', 'Polygon (G)', 'Polygon'],
+  ['star', 'star', 'Star (S) — drag from the centre', 'Star'], ['arc', 'arc', '3-point arc (A): start, end, point on the arc', 'Arc'],
   // editing tools (second grid in the sidebar)
-  ['fillet', 'fillet', 'Raccordo (Maiusc+F): clicca uno spigolo', 'Raccordo', 'editgrid'], ['chamfer', 'chamfer', 'Smusso (Maiusc+C): clicca uno spigolo', 'Smusso', 'editgrid'],
-  ['offset', 'offset', 'Offset (O): clicca una figura, dentro o fuori', 'Offset', 'editgrid'],
-  ['move', 'move', 'Sposta (M): clicca il punto base, poi il punto di arrivo (snap ai punti); distanza e angolo si possono scrivere, Maiusc = orizzontale/verticale. Con «Copie» > 0 lascia una serie di copie', 'Sposta', 'editgrid'],
+  ['fillet', 'fillet', 'Fillet (Shift+F): click a corner', 'Fillet', 'editgrid'], ['chamfer', 'chamfer', 'Chamfer (Shift+C): click a corner', 'Chamfer', 'editgrid'],
+  ['offset', 'offset', 'Offset (O): click a shape, inside or outside', 'Offset', 'editgrid'],
+  ['move', 'move', 'Move (M): click the base point, then the target point (snaps to points); distance and angle can be typed, Shift = horizontal/vertical. With «Copies» > 0 it leaves a row of copies', 'Move', 'editgrid'],
 ]
 for (const [t, ic, title, label, gridId = 'drawgrid'] of TOOLS) {
   const b = document.createElement('button'); b.innerHTML = icon(ic); b.title = title; b.setAttribute('aria-label', title); b.dataset.tool = t
@@ -43,16 +43,16 @@ for (const [t, ic, title, label, gridId = 'drawgrid'] of TOOLS) {
     document.querySelector<HTMLButtonElement>('#tabs [data-t=assist]')?.click()
     sec.open = true; sec.scrollIntoView({ block: 'nearest' }); ta.focus(); ta.select()
   }
-  const title = 'Testo: scrivi, scegli il font e premi «Inserisci testo»'
+  const title = 'Text: type, choose the font and press «Insert text»'
   const b = document.createElement('button'); b.innerHTML = icon('text'); b.title = title; b.setAttribute('aria-label', title)
   $('tools').insertBefore(b, $('tools').querySelector('[data-tool=fillet]'))   // with the drawing tools
-  const g = document.createElement('button'); g.className = 'b ib'; g.innerHTML = icon('text', 16) + '<span>Testo</span>'; g.title = title; $('drawgrid').append(g)
+  const g = document.createElement('button'); g.className = 'b ib'; g.innerHTML = icon('text', 16) + '<span>Text</span>'; g.title = title; $('drawgrid').append(g)
   for (const x of [b, g]) { btns.push(x); x.addEventListener('click', () => showText(!!sec.hidden)) }
   $('tclose').addEventListener('click', () => showText(false))
 }
 let onToolPanels: (t: Tool) => void = () => {}
 ed.onTool = t => { document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); onToolPanels(t) }
-ed.onStatus = s => { $('smsg').textContent = s || 'Pronto' }
+ed.onStatus = s => { $('smsg').textContent = s || 'Ready' }
 ed.onCoords = ({ x, y, size }) => {
   $('sx').textContent = `X: ${x.toFixed(3)}`; $('sy').textContent = `Y: ${y.toFixed(3)}`
   $('sw').textContent = size ? `W: ${size.w.toFixed(3)}` : 'W:'; $('sh').textContent = size ? `H: ${size.h.toFixed(3)}` : 'H:'
@@ -73,10 +73,10 @@ document.querySelectorAll<HTMLElement>('[data-acc]').forEach(c => c.addEventList
 
 // ---------- colour palette bar: Exec/DEFAULT.PAL, in the order ArtCAM shows it ----------
 const PALETTE = ['#000000', '#ffffff', '#00ffff', '#3142dd', '#5ebe50', '#d80e22', '#a32ce2', '#ffff80', '#afa036', '#facc14']
-const cur = document.createElement('div'); cur.className = 'cur'; cur.title = 'Colore corrente'; cur.innerHTML = '<i style="background:#000"></i>'
+const cur = document.createElement('div'); cur.className = 'cur'; cur.title = 'Current colour'; cur.innerHTML = '<i style="background:#000"></i>'
 $('palette').append(cur)
 for (const c of PALETTE) {
-  const b = document.createElement('button'); b.className = 'sw'; b.title = `Colore ${c} — applica ai vettori selezionati e ai nuovi`; b.innerHTML = `<i style="background:${c}"></i>`
+  const b = document.createElement('button'); b.className = 'sw'; b.title = `Colour ${c} — applies to the selected vectors and to new ones`; b.innerHTML = `<i style="background:${c}"></i>`
   b.addEventListener('click', () => {
     const color = c === '#000000' ? '' : c
     doc.color = color
@@ -99,13 +99,13 @@ document.querySelectorAll<HTMLElement>('[data-ic]').forEach(b => {
   const tools = $('tools'), sep = () => { const d = document.createElement('div'); d.className = 'sep'; return d }
   const firstEdit = tools.querySelector('[data-tool=fillet]')
   tools.insertBefore(sep(), firstEdit)                        // drawing | editing
-  let group = 'Trasforma', open = false
+  let group = 'Transform', open = false
   for (const el of $('ssec').children) {
     if (el.classList.contains('settings')) { group = el.textContent!.replace(/\s*\(.*\)$/, ''); open = false; continue }
     for (const b of el.matches('[data-ic]') ? [el as HTMLElement] : [...el.querySelectorAll<HTMLElement>('[data-ic]')]) {
       if (!open) { tools.append(sep()); open = true }
       // the two array icons are in the left toolbar in both modes; the other commands only in compact mode
-      const c = document.createElement('button'); c.className = group === 'Serie' ? 'cmd always' : 'cmd'; c.innerHTML = icon(b.dataset.ic!, group === 'Serie' ? 18 : 16)
+      const c = document.createElement('button'); c.className = group === 'Array' ? 'cmd always' : 'cmd'; c.innerHTML = icon(b.dataset.ic!, group === 'Array' ? 18 : 16)
       c.title = `${group}: ${b.title}`; c.setAttribute('aria-label', c.title); c.addEventListener('click', () => b.click()); tools.append(c)
     }
   }
@@ -146,7 +146,7 @@ document.querySelectorAll<HTMLElement>('[data-ic]').forEach(b => {
 const sel = () => doc.selected
 /** Run a mutation of the selection as one undo step. */
 function act(f: (s: Shape[]) => Shape[] | void, min = 1) {
-  const s = sel(); if (s.length < min) { $('smsg').textContent = `Seleziona almeno ${min} oggetto/i`; return }
+  const s = sel(); if (s.length < min) { $('smsg').textContent = `Select at least ${min} object${min === 1 ? '' : 's'}`; return }
   doc.checkpoint(); const r = f(s); if (r) doc.replaceSelected(r); doc.emit()
 }
 
@@ -222,9 +222,9 @@ $('redo').addEventListener('click', () => doc.redo())
 function importDrawing(name: string, text: string) {
   let shapes: Shape[]
   try { shapes = /\.svg$/i.test(name) ? parseSvg(text) : parseDxf(text) }
-  catch (e) { ed.onStatus(`Non è stato possibile importare ${name}: ${(e as Error).message}`); return }
+  catch (e) { ed.onStatus(`Could not import ${name}: ${(e as Error).message}`); return }
   doc.checkpoint(); doc.add(shapes.map(s => ({ ...s, id: newId() }))); doc.emit(); ed.fit()
-  ed.onStatus(`Importato ${name}: ${shapes.length} ${shapes.length === 1 ? 'vettore' : 'vettori'}`)
+  ed.onStatus(`Imported ${name}: ${shapes.length} ${shapes.length === 1 ? 'vector' : 'vectors'}`)
 }
 $('file').addEventListener('change', async e => {
   const input = e.target as HTMLInputElement, f = input.files?.[0]; if (!f) return
@@ -236,7 +236,7 @@ $('demo').addEventListener('click', () => {
   doc.emit(); ed.fit()
 })
 $('exp').addEventListener('click', () => {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toDxf(doc.shapes)])); a.download = 'disegno.dxf'; a.click()
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toDxf(doc.shapes)])); a.download = 'drawing.dxf'; a.click()
 })
 
 doc.onChange(syncPanel)

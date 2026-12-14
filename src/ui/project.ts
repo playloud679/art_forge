@@ -16,18 +16,18 @@ interface Hooks {
 // File System Access API (Chrome / Edge): real "Save" that overwrites the same file. Elsewhere we fall back to download / <input>.
 type Handle = { name: string; getFile(): Promise<File>; createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }> }
 const w = window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<Handle>; showOpenFilePicker?: (o: unknown) => Promise<Handle[]> }
-const TYPES = (exts: string[]) => [{ description: 'Progetto ArtForge', accept: { 'application/json': exts } }]
+const TYPES = (exts: string[]) => [{ description: 'ArtForge project', accept: { 'application/json': exts } }]
 
 export function mountProject(doc: Doc, ed: Editor, hooks: Hooks) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-  let name = 'Senza titolo', handle: Handle | null = null
+  let name = 'Untitled', handle: Handle | null = null
   const dlg = $<HTMLDialogElement>('dlg'), input = $<HTMLInputElement>('openfile')
   const status = (t: string) => ed.onStatus(t)
 
   // ---- title / unsaved marker ----
   function refreshTitle() {
     const t = `${doc.dirty ? '• ' : ''}${name}`
-    document.title = `${t} — ArtForge`; $('docname').textContent = t; $('docname').title = handle ? name + FILE_EXT : 'Non ancora salvato su file'
+    document.title = `${t} — ArtForge`; $('docname').textContent = t; $('docname').title = handle ? name + FILE_EXT : 'Not saved to a file yet'
   }
   let timer = 0
   doc.onChange(() => { clearTimeout(timer); timer = window.setTimeout(refreshTitle, 250) })
@@ -48,7 +48,7 @@ export function mountProject(doc: Doc, ed: Editor, hooks: Hooks) {
   /** Before anything that would discard the document: offer to save. Returns false if the user cancelled. */
   async function guard(): Promise<boolean> {
     if (!doc.dirty) return true
-    const r = await ask(`«${name}» ha modifiche non salvate.`, ['Salva', 'Non salvare', 'Annulla'])
+    const r = await ask(`«${name}» has unsaved changes.`, ['Save', 'Don’t save', 'Cancel'])
     if (r === 2) return false
     if (r === 0) return save()
     return true
@@ -68,9 +68,9 @@ export function mountProject(doc: Doc, ed: Editor, hooks: Hooks) {
       }
     } catch (err) {
       if ((err as Error).name === 'AbortError') return false     // the user closed the file chooser
-      await ask('Non è stato possibile salvare: ' + (err as Error).message, ['OK']); return false
+      await ask('Could not save: ' + (err as Error).message, ['OK']); return false
     }
-    doc.markSaved(); refreshTitle(); status(`Salvato: ${name}${FILE_EXT}`)
+    doc.markSaved(); refreshTitle(); status(`Saved: ${name}${FILE_EXT}`)
     return true
   }
 
@@ -81,19 +81,19 @@ export function mountProject(doc: Doc, ed: Editor, hooks: Hooks) {
     name = file.name.replace(EXT_RE, ''); handle = h
     ed.setTool('select'); hooks.afterLoad(); ed.fit(); refreshTitle()
     const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`
-    status(`Aperto: ${file.name} — ${n(doc.shapes.length, 'figura', 'figure')}, ${n(doc.toolpaths.length, 'percorso', 'percorsi')}`)
+    status(`Opened: ${file.name} — ${n(doc.shapes.length, 'shape', 'shapes')}, ${n(doc.toolpaths.length, 'toolpath', 'toolpaths')}`)
   }
   async function open() {
     if (!(await guard())) return
     if (w.showOpenFilePicker) {
       try { const [h] = await w.showOpenFilePicker({ types: TYPES(FILE_OPEN_EXTS), multiple: false }); if (h) await loadFile(await h.getFile(), h) }
-      catch (err) { if ((err as Error).name !== 'AbortError') await ask('Non è stato possibile aprire il file: ' + (err as Error).message, ['OK']) }
+      catch (err) { if ((err as Error).name !== 'AbortError') await ask('Could not open the file: ' + (err as Error).message, ['OK']) }
     } else input.click()
   }
   async function newDoc() {
     if (!(await guard())) return
-    doc.reset(); name = 'Senza titolo'; handle = null
-    ed.setTool('select'); hooks.afterLoad(); ed.fit(); refreshTitle(); status('Nuovo progetto')
+    doc.reset(); name = 'Untitled'; handle = null
+    ed.setTool('select'); hooks.afterLoad(); ed.fit(); refreshTitle(); status('New project')
   }
 
   input.addEventListener('change', async () => { const f = input.files?.[0]; input.value = ''; if (f) await loadFile(f, null) })
@@ -114,7 +114,7 @@ export function mountProject(doc: Doc, ed: Editor, hooks: Hooks) {
     const lower = f.name.toLowerCase()
     if (FILE_OPEN_EXTS.some(x => lower.endsWith(x))) { if (await guard()) await loadFile(f, null) }
     else if (lower.endsWith('.dxf') || lower.endsWith('.svg')) hooks.importDrawing(f.name, await f.text())
-    else status('Formato non riconosciuto: usa .afg (progetto), .dxf o .svg (disegno)')
+    else status('Unknown format: use .afg (project), .dxf or .svg (drawing)')
   })
   addEventListener('beforeunload', e => { if (doc.dirty) { e.preventDefault(); e.returnValue = '' } })
 

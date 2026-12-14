@@ -59,7 +59,7 @@ describe('parseSvg', () => {
     expect(bboxOf(parseSvg('<svg><path d="M100 100h10v10h-10z"/></svg>'))!.x0).toBe(0)
   })
   it('refuses what is not an SVG drawing', () => {
-    expect(() => parseSvg('hello')).toThrow(/non è un disegno SVG/)
-    expect(() => parseSvg(svg('<text>solo testo</text>'))).toThrow(/non contiene tracciati/)
+    expect(() => parseSvg('hello')).toThrow(/not an SVG drawing/)
+    expect(() => parseSvg(svg('<text>just text</text>'))).toThrow(/has no paths/)
   })
 })

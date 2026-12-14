@@ -182,8 +182,8 @@ export function parseSvg(text: string): Shape[] {
     }
     if (!selfClose) stack.push({ m, hidden })
   }
-  if (!base && !shapes.length) throw new Error('Il file non è un disegno SVG.')
-  if (!shapes.length) throw new Error('Il disegno SVG non contiene tracciati da importare.')
+  if (!base && !shapes.length) throw new Error('The file is not an SVG drawing.')
+  if (!shapes.length) throw new Error('The SVG drawing has no paths to import.')
   if (!sized) {
     // no page size: put the drawing's bottom-left corner at the origin
     const x0 = Math.min(...shapes.flatMap(s => s.pts.map(q => q.x))), y0 = Math.min(...shapes.flatMap(s => s.pts.map(q => q.y)))

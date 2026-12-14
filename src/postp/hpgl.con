@@ -1,0 +1,19 @@
+; HPGL for plotters and vinyl/drag-knife cutters: X and Y only, 40 plotter units per mm, pen up on rapids, pen down on cuts.
+; Written for ArtForge (MIT licence). ArtCAM .con syntax: FORMAT = [name|mode|prefix|int.dec|scale],
+; mode # prints only when the value changes, @ always; [N] line number; [13][10] = CR LF.
+; Moves used: RAPID_RATE_MOVE, FIRST_FEED_RATE_MOVE (first feed after a rapid or plunge), FEED_RATE_MOVE, PLUNGE_RATE_MOVE.
+;
+DESCRIPTION = "HPGL plotter (*.plt)"
+FILE_EXTENSION = "plt"
+UNITS = MM
+END_OF_LINE = "[13][10]"
+FORMAT = [X|@||1.0|40]
+FORMAT = [Y|@||1.0|40]
+START = "IN;"
+START = "SP1;"
+PLUNGE_RATE_MOVE = ""
+RAPID_RATE_MOVE  = "PU[X],[Y];"
+FIRST_FEED_RATE_MOVE = "PD[X],[Y];"
+FEED_RATE_MOVE   = "PD[X],[Y];"
+END = "PU;"
+END = "SP0;"

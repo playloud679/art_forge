@@ -50,9 +50,9 @@ test('new shapes never reuse an id from the loaded file', () => {
 })
 
 test('files that are not projects are refused with a clear message', () => {
-  expect(() => parseProject('not json')).toThrow(/leggibile/)
-  expect(() => parseProject('{"format":"other"}')).toThrow(/non è un progetto/)
-  expect(() => parseProject(JSON.stringify({ format: 'art_forge', version: 99 }))).toThrow(/più recente/)
+  expect(() => parseProject('not json')).toThrow(/cannot be read/)
+  expect(() => parseProject('{"format":"other"}')).toThrow(/not an ArtForge project/)
+  expect(() => parseProject(JSON.stringify({ format: 'art_forge', version: 99 }))).toThrow(/newer version/)
 })
 
 test('damaged parts are dropped instead of breaking the whole file', () => {
@@ -67,7 +67,7 @@ test('damaged parts are dropped instead of breaking the whole file', () => {
   expect(p.page).toEqual({ w: 200, h: 150, t: DEFAULT_T }); expect(p.color).toBe('')
   expect(p.toolpaths).toHaveLength(1)                                       // the one without source is dropped
   expect(p.toolpaths[0]!.params).toMatchObject({ kind: 'profile-out', tool: { diameter: 6 } })   // safe defaults
-  expect(p.toolpaths[0]!.name).toBe('Percorso')
+  expect(p.toolpaths[0]!.name).toBe('Toolpath')
 })
 
 test('projects saved under the old name ArtCraft still open', () => {

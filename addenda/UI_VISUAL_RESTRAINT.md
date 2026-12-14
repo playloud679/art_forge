@@ -1,6 +1,6 @@
 # UI Visual Restraint Standard
 
-**Specification Addendum:** `STD-ADD-UI-RESTRAINT-V1.0`
+**Specification Addendum:** `STD-ADD-UI-RESTRAINT-V1.1`
 
 Rules that keep a user interface looking designed rather than generated. AI-written styling converges on the same look: glowing gradients, blue-tinted slate grays, the accent color everywhere, animated calls to action. Apply this addendum to any user-facing UI. Each project records its concrete tokens and a regression scan in its own style guide.
 
@@ -34,6 +34,8 @@ Allowed: a thin, unblurred focus ring; color or border changes on hover; motion 
 - Uppercase with letter-spacing only for tiny labels, never for buttons or headings.
 - Active states are a flat outline or underline, not a gradient or a thick inset bar.
 - Each fact appears once per screen, where it is used.
+- On a working screen a note takes one line; its explanation goes to a tooltip. A multi-line note costs the chart its room and can make the page scroll.
+- Onboarding tips on a working screen are one line; a multi-point card belongs to an empty state, not above results.
 
 ## 4. Responsive first screen
 

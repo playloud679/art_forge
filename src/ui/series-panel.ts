@@ -37,18 +37,18 @@ export function mountSeriesPanel(doc: Doc, ed: Editor) {
     const c = centerOf(b), d = Math.hypot(c.x - num('acx'), c.y - num('acy'))
     setNum('arad', d > 0.01 ? d : Math.max(b.x1 - b.x0, b.y1 - b.y0, 10))
   }
-  const pickCentre = () => ed.pickPoint('Serie circolare: clicca il centro attorno a cui ripetere (snap a estremi, centri, intersezioni); Esc = centro pagina', p => {
+  const pickCentre = () => ed.pickPoint('Circular array: click the centre to repeat around (snaps to ends, centres, intersections); Esc = page centre', p => {
     setNum('acx', p.x); setNum('acy', p.y); fillRadius(); refresh()
   })
   /** What «Crea serie» would do: the original (moved to the radius, same ids) and the new copies; or why nothing. */
   function series(): { first: Shape[]; copies: Shape[] } | string {
     const s = doc.selected
-    if (!s.length) return 'Seleziona i vettori da ripetere'
+    if (!s.length) return 'Select the vectors to repeat'
     if (type.value === 'rect') {
       const nx = Math.max(1, num('anx') | 0), ny = Math.max(1, num('any') | 0)
-      return nx * ny > 1 ? { first: s, copies: rectArray(s, nx, ny, num('adx'), num('ady')) } : 'Servono almeno 2 colonne o 2 righe'
+      return nx * ny > 1 ? { first: s, copies: rectArray(s, nx, ny, num('adx'), num('ady')) } : 'At least 2 columns or 2 rows are needed'
     }
-    if (!(num('arad') > 0)) return 'Imposta il raggio: la distanza degli oggetti dal centro'
+    if (!(num('arad') > 0)) return 'Set the radius: the distance of the objects from the centre'
     return polarSeries(s, { x: num('acx'), y: num('acy') }, Math.max(2, num('apn') | 0), num('apd'), num('arad'), $<HTMLInputElement>('arot').checked)
   }
   function refresh() {
@@ -58,7 +58,7 @@ export function mountSeriesPanel(doc: Doc, ed: Editor) {
     const r = series()
     // the preview shows the copies and, when the radius moves it, the original in its new place
     ed.preview = typeof r === 'string' ? [] : [...(r.first !== doc.selected ? r.first : []), ...r.copies]; ed.previewDims = []
-    msg.textContent = typeof r === 'string' ? r : `${r.copies.length} copie`
+    msg.textContent = typeof r === 'string' ? r : `${r.copies.length} copies`
     ed.render()
   }
   function open(t: 'rect' | 'polar') {
@@ -78,7 +78,7 @@ export function mountSeriesPanel(doc: Doc, ed: Editor) {
   $('argo').addEventListener('click', () => {
     const r = series(); if (typeof r === 'string') { msg.textContent = r; return }
     close(); doc.checkpoint(); doc.replaceSelected([...r.first, ...r.copies]); doc.emit()
-    ed.onStatus(`Serie creata: ${r.copies.length} copie`)
+    ed.onStatus(`Array created: ${r.copies.length} copies`)
   })
   $('arclose').addEventListener('click', close)
   doc.onChange(refresh)    // the selection changed: preview the series of the new one

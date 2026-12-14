@@ -11,10 +11,10 @@ const P = (kind: OpParams['kind'], d = 6, feed = 1000): OpParams => ({ kind, too
 
 test('default name follows ArtCAM style and the toolpath snapshots its vectors', () => {
   const t = makeToolpath([sq], P('pocket'))
-  expect(t.name).toBe('[Tasca] Fresa Ø6')
+  expect(t.name).toBe('[Pocket] Cutter Ø6')
   sq.pts[0]!.x = -999            // later edits of the vector must not change the toolpath
   expect(t.source[0]!.pts[0]!.x).toBe(0); sq.pts[0]!.x = 0
-  expect(defaultName(P('profile-out', 3))).toBe('[Profilo esterno] Fresa Ø3')
+  expect(defaultName(P('profile-out', 3))).toBe('[Profile outside] Cutter Ø3')
 })
 
 test('moves are cached per definition and recomputed when the definition is replaced', () => {
@@ -56,12 +56,12 @@ test('job size covers every toolpath', () => {
 })
 
 test('G-code of several toolpaths changes tool only when the tool changes', () => {
-  const cfg = parseCon(readFileSync('src/postp/Axyz_MultiTool_MM.con', 'utf8'))
+  const cfg = parseCon(readFileSync('src/postp/mach3_mm.con', 'utf8'))
   const defs = [makeToolpath([sq], P('profile-out', 6)), makeToolpath([sq], P('pocket', 6)), makeToolpath([sq], P('profile-in', 3))]
   const nc = runPost(cfg, toRuntime(defs), { fileName: 'j', ...jobOf(defs) })
   const tcs = nc.split(/\r?\n/).filter(l => /T\d+M6/.test(l)).map(l => l.replace(/^N\d+/, ''))
   // program start with tool 1, then exactly one change (to tool 2); the second path keeps tool 1
-  expect(tcs).toEqual(['T1M6', 'G00T2M6'])
+  expect(tcs).toEqual(['T1M6', 'T2M6'])
 })
 
 test('machine zero: page corner or centre, top or bottom of the material', () => {
@@ -76,23 +76,23 @@ test('machine zero: page corner or centre, top or bottom of the material', () =>
 })
 
 test('manual tool change: pause (M5, M0, M3 at the new speed) between toolpaths with different tools', () => {
-  const tool = (d: number, s: number): OpParams['tool'] => ({ name: `Piana Ø${d} 2T`, diameter: d, spindle: s, feed: 1000, plunge: 300 })
+  const tool = (d: number, s: number): OpParams['tool'] => ({ name: `Flat Ø${d} 2F`, diameter: d, spindle: s, feed: 1000, plunge: 300 })
   const defs = [makeToolpath([sq], { ...P('pocket'), tool: tool(6, 18000) }), makeToolpath([sq], { ...P('profile-in'), tool: tool(6, 18000) }), makeToolpath([sq], { ...P('profile-out'), tool: tool(3, 24000) })]
   const rt = toRuntime(defs), job = { fileName: 'j', ...jobOf(defs) }
   // a G-code post without a TOOLCHANGE block always pauses: before, the change was lost
   const plain = parseCon(readFileSync('src/postp/gcode_mm.con', 'utf8'))
   const lines = runPost(plain, rt, job).split(/\r?\n/)
-  expect(lines).toContain('(UTENSILE T1 Piana D6 2T)')
+  expect(lines).toContain('(TOOL T1 Flat D6 2F)')
   const at = lines.indexOf('M0')
   expect(lines.filter(l => l === 'M0')).toHaveLength(1)                       // one change only: same tool for the first two
-  expect(lines.slice(at - 3, at + 3)).toEqual(['G0Z5.000', 'M5', '(CAMBIO UTENSILE: MONTA T2 Piana D3 2T - AZZERA Z - RIPRENDI)', 'M0', 'S24000M3', 'G4P3'])
+  expect(lines.slice(at - 3, at + 3)).toEqual(['G0Z5.000', 'M5', '(TOOL CHANGE: FIT T2 Flat D3 2F - ZERO Z - RESUME)', 'M0', 'S24000M3', 'G4P3'])
   expect(toolChanges(plain, rt)).toEqual({ changes: 1, pauses: 1 })
   // a post with an automatic tool change keeps it, unless pause is asked for
-  const atc = parseCon(readFileSync('src/postp/Axyz_MultiTool_MM.con', 'utf8'))
+  const atc = parseCon(readFileSync('src/postp/mach3_mm.con', 'utf8'))
   expect(runPost(atc, rt, job)).not.toMatch(/\bM0\b/)
   const paused = runPost(atc, rt, { ...job, pause: true }).split(/\r?\n/).map(l => l.replace(/^N\d+/, ''))
   expect(paused).toContain('M0'); expect(paused.some(l => /T2M6/.test(l))).toBe(false)
   // not G-code (plotter): never a pause
-  const hpgl = parseCon(readFileSync('src/postp/2dHPGL.con', 'utf8'))
+  const hpgl = parseCon(readFileSync('src/postp/hpgl.con', 'utf8'))
   expect(toolChanges(hpgl, rt, true).pauses).toBe(0)
 })

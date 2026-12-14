@@ -1,0 +1,28 @@
+; ISO G-code, inches (values converted from mm by the post). No tool changer.
+; Written for ArtForge (MIT licence). ArtCAM .con syntax: FORMAT = [name|mode|prefix|int.dec|scale],
+; mode # prints only when the value changes, @ always; [N] line number; [13][10] = CR LF.
+; Moves used: RAPID_RATE_MOVE, FIRST_FEED_RATE_MOVE (first feed after a rapid or plunge), FEED_RATE_MOVE, PLUNGE_RATE_MOVE.
+;
+DESCRIPTION = "G-code (inch) (*.tap)"
+FILE_EXTENSION = "tap"
+UNITS = INCH
+END_OF_LINE = "[13][10]"
+FORMAT = [S|@|S|1.0]
+FORMAT = [F|#|F|1.1]
+FORMAT = [X|#|X|1.4]
+FORMAT = [Y|#|Y|1.4]
+FORMAT = [Z|#|Z|1.4]
+FORMAT = [XH|@|X|1.4]
+FORMAT = [YH|@|Y|1.4]
+FORMAT = [ZH|@|Z|1.4]
+START = "G20G90G17"
+START = "G0[ZH]"
+START = "G0[XH][YH][S]M3"
+RAPID_RATE_MOVE      = "G0[X][Y][Z]"
+PLUNGE_RATE_MOVE     = "G1[X][Y][Z][F]"
+FIRST_FEED_RATE_MOVE = "G1[X][Y][Z][F]"
+FEED_RATE_MOVE       = "[X][Y][Z][F]"
+END = "G0[ZH]"
+END = "M5"
+END = "G0X0Y0"
+END = "M30"

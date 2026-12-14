@@ -4,10 +4,10 @@ import { generate } from './toolpath'
 import type { Move, OpKind, OpParams, Page, Pt, Shape, Tool, Toolpath, ToolpathDef } from './types'
 
 export const KIND_LABEL: Record<OpKind, string> = {
-  'profile-out': 'Profilo esterno', 'profile-in': 'Profilo interno', 'profile-on': 'Profilo sulla linea', pocket: 'Tasca', drill: 'Foratura', vcarve: 'V-carve',
+  'profile-out': 'Profile outside', 'profile-in': 'Profile inside', 'profile-on': 'Profile on line', pocket: 'Pocket', drill: 'Drilling', vcarve: 'V-carve',
 }
 
-export const toolName = (t: Tool) => t.name.trim() || `Fresa Ø${t.diameter}`
+export const toolName = (t: Tool) => t.name.trim() || `Cutter Ø${t.diameter}`
 export const defaultName = (p: OpParams) => `[${KIND_LABEL[p.kind]}] ${toolName(p.tool)}`
 
 export function makeToolpath(source: Shape[], params: OpParams, name?: string): ToolpathDef {

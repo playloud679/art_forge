@@ -47,7 +47,7 @@ export interface PlaceApi {
 }
 
 const HANDLE_PX = 6, SNAP_PX = 10, GUIDE_PX = 6, RULER_PX = 20
-const MARKER_LABEL = { endpoint: 'Estremo', midpoint: 'Punto medio', center: 'Centro', intersection: 'Intersezione', nearest: 'Su linea', grid: '' } as const
+const MARKER_LABEL = { endpoint: 'Endpoint', midpoint: 'Midpoint', center: 'Centre', intersection: 'Intersection', nearest: 'On line', grid: '' } as const
 
 export class Editor {
   tool: Tool = 'select'
@@ -255,7 +255,7 @@ export class Editor {
     const wrap = document.createElement('div'); wrap.className = 'ef lock'
     const lab = document.createElement('span'); lab.textContent = d.t === 'rad' ? 'R' : ''
     const input = document.createElement('input'); input.type = 'text'; input.inputMode = 'decimal'; input.autocomplete = 'off'; input.spellcheck = false
-    input.value = fmtDim(dimValue(d)); input.setAttribute('aria-label', 'Quota')
+    input.value = fmtDim(dimValue(d)); input.setAttribute('aria-label', 'Dimension')
     const unit = document.createElement('span'); unit.textContent = 'mm'
     wrap.append(lab, input, unit); host.append(wrap); this.cv.parentElement!.append(host)
     wrap.style.left = `${Math.round(h.x0 / z)}px`; wrap.style.top = `${Math.round(h.y0 / z)}px`
@@ -268,7 +268,7 @@ export class Editor {
       e.preventDefault()
       const t = input.value.trim().replace(',', '.'), dia = d.t === 'rad' && /^[øØdD]/.test(t), v = parseFloat(t.replace(/^[øØdDrR]\s*/, '')) / (dia ? 2 : 1)
       const ids = this.doc.selection, r = editDim(h.dims, h.i, v, this.doc.selected)
-      if (!r) { this.onStatus('Quota: valore non valido'); input.select(); return }
+      if (!r) { this.onStatus('Dimension: invalid value'); input.select(); return }
       this.doc.checkpoint(); this.apply(r.shapes)
       if (this.created?.dims === h.dims) this.setCreated(r.shapes.filter(s => ids.includes(s.id)), r.dims)
       close(); this.render()
@@ -315,15 +315,15 @@ export class Editor {
       const cb = centerBox(base, p, L.w, L.h, shift)
       p = cb.corner
       const bottom = S({ x: base.x, y: base.y - cb.hy }), right = S({ x: base.x + cb.hx, y: base.y })
-      fields.push({ key: 'w', label: 'L', unit: 'mm', value: 2 * cb.hx, x: bottom.x - 46, y: bottom.y + 12 })
-      fields.push({ key: 'h', label: 'A', unit: 'mm', value: 2 * cb.hy, x: right.x + 14, y: right.y - 11 })
+      fields.push({ key: 'w', label: 'W', unit: 'mm', value: 2 * cb.hx, x: bottom.x - 46, y: bottom.y + 12 })
+      fields.push({ key: 'h', label: 'H', unit: 'mm', value: 2 * cb.hy, x: right.x + 14, y: right.y - 11 })
       return { p, fields }
     }
     if (t === 'rect' || t === 'ellipse') {
       p = boxTarget(base, p, L.w, L.h, shift)
       const bottom = S({ x: (base.x + p.x) / 2, y: Math.min(base.y, p.y) }), right = S({ x: Math.max(base.x, p.x), y: (base.y + p.y) / 2 })
-      fields.push({ key: 'w', label: 'L', unit: 'mm', value: Math.abs(p.x - base.x), x: bottom.x - 46, y: bottom.y + 12 })
-      fields.push({ key: 'h', label: 'A', unit: 'mm', value: Math.abs(p.y - base.y), x: right.x + 14, y: right.y - 11 })
+      fields.push({ key: 'w', label: 'W', unit: 'mm', value: Math.abs(p.x - base.x), x: bottom.x - 46, y: bottom.y + 12 })
+      fields.push({ key: 'h', label: 'H', unit: 'mm', value: Math.abs(p.y - base.y), x: right.x + 14, y: right.y - 11 })
       return { p, fields }
     }
     const circle = t === 'circle'
@@ -437,7 +437,7 @@ export class Editor {
   }
   private areaStatus() {
     const a = this.areaPick; if (!a) return
-    this.onStatus(`Area ${a.active + 1} di ${a.faces.length} · ${a.chosen.has(a.active) ? 'inclusa' : 'esclusa'} · ${a.chosen.size} incluse — Tab: successiva, Spazio o clic: includi/escludi, A: tutte, Esc: fine`)
+    this.onStatus(`Area ${a.active + 1} of ${a.faces.length} · ${a.chosen.has(a.active) ? 'included' : 'excluded'} · ${a.chosen.size} included — Tab: next, Space or click: include/exclude, A: all, Esc: done`)
   }
   private areaToggle(i: number) {
     const a = this.areaPick; if (!a) return
@@ -492,7 +492,7 @@ export class Editor {
     const typed = this.entry.locks['v' + pl.i]
     pl.val = typed !== undefined ? typed : v
     this.placeApi?.set({ [st.field]: pl.val })
-    this.onStatus(`${pl.i + 2} di ${pl.plan.length + 1}: ${st.name}`)
+    this.onStatus(`${pl.i + 2} of ${pl.plan.length + 1}: ${st.name}`)
   }
 
   private placeStart(raw: Pt) {
@@ -509,7 +509,7 @@ export class Editor {
   private placeAdvance() {
     const pl = this.place; if (!pl) return
     const st = pl.plan[pl.i]!
-    if (st.unit === 'mm' && !(pl.val > 0)) { this.onStatus('La misura deve essere maggiore di zero'); return }
+    if (st.unit === 'mm' && !(pl.val > 0)) { this.onStatus('The size must be greater than zero'); return }
     this.entry.clearLocks()
     if (pl.i === pl.plan.length - 1) {
       this.placeApi!.commit(); this.place = null; this.entry.hide(); this.onStatus(''); this.render(); return
@@ -645,7 +645,7 @@ export class Editor {
     if (t === 'select' || t === 'node') return this.downSelect(e, raw)
     if (t === 'move') {
       // click 1: base point, click 2 (or Enter in the fields): where it goes — both snap to object points
-      if (!this.doc.selection.length) { this.onStatus('Sposta: seleziona prima i vettori da spostare'); return }
+      if (!this.doc.selection.length) { this.onStatus('Move: first select the vectors to move'); return }
       if (!this.armed) { this.armed = { a: this.snapPoint(raw) }; this.focusNext = true; this.render(); return }
       const tg = this.computeTarget(raw, e.shiftKey)
       return this.commitMove(this.armed.a, tg ? tg.p : this.snapPoint(raw, new Set(this.doc.selection)))
@@ -681,13 +681,13 @@ export class Editor {
   /** Move the selection by (dx, dy), or add `moveCopies` copies at 1×…N× that vector; one undo step. */
   moveBy(dx: number, dy: number) {
     const n = Math.max(0, Math.floor(this.moveCopies)), doc = this.doc, len = Math.hypot(dx, dy)
-    if (!doc.selection.length) { this.onStatus('Sposta: seleziona prima i vettori da spostare'); return }
+    if (!doc.selection.length) { this.onStatus('Move: first select the vectors to move'); return }
     if (len > 1e-9) {
       doc.checkpoint()
       if (!n) doc.replaceSelected(move(doc.selected, dx, dy))
       else { const src = doc.selected, out: Shape[] = []; for (let k = 1; k <= n; k++) out.push(...move(src, k * dx, k * dy).map(s => ({ ...s, id: newId() }))); doc.add(out) }
       doc.emit()
-      this.onStatus(n ? `${n} ${n === 1 ? 'copia' : 'copie'} ogni ${+len.toFixed(3)} mm` : `Spostato di ${+len.toFixed(3)} mm (ΔX ${+dx.toFixed(3)}, ΔY ${+dy.toFixed(3)})`)
+      this.onStatus(n ? `${n} ${n === 1 ? 'copy' : 'copies'} every ${+len.toFixed(3)} mm` : `Moved by ${+len.toFixed(3)} mm (ΔX ${+dx.toFixed(3)}, ΔY ${+dy.toFixed(3)})`)
     }
   }
 
@@ -789,7 +789,7 @@ export class Editor {
         let ang = Math.atan2(raw.y - d.c.y, raw.x - d.c.x) - d.a0
         if (e.shiftKey) ang = Math.round(ang / (Math.PI / 12)) * (Math.PI / 12)
         else if (this.snapAngles) { const q = Math.PI / 2, r = Math.round(ang / q) * q; if (Math.abs(ang - r) < (3 * Math.PI) / 180) ang = r }   // soft: only near 0/90/180/270
-        this.apply(rotate(d.orig, d.c, ang)); this.onStatus(`Rotazione ${(ang * 180 / Math.PI).toFixed(1)}°`); break
+        this.apply(rotate(d.orig, d.c, ang)); this.onStatus(`Rotation ${(ang * 180 / Math.PI).toFixed(1)}°`); break
       }
       case 'node': {
         const s = doc.shapes.find(q => q.id === d.sid)
@@ -900,7 +900,7 @@ export class Editor {
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); doc.redo(); return }
     if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); doc.selection = doc.shapes.map(s => s.id); doc.emit(); return }
     // copy / cut / paste of shapes; inside an on-canvas field they stay the browser's text clipboard
-    if (mod && !inEntry && e.key.toLowerCase() === 'c') { if (doc.copy()) { e.preventDefault(); this.onStatus(`Copiati ${doc.selection.length} vettori`) } return }
+    if (mod && !inEntry && e.key.toLowerCase() === 'c') { if (doc.copy()) { e.preventDefault(); this.onStatus(`Copied ${doc.selection.length} vectors`) } return }
     if (mod && !inEntry && e.key.toLowerCase() === 'x') { if (doc.selection.length) { e.preventDefault(); doc.checkpoint(); doc.cut(); doc.emit() } return }
     if (mod && !inEntry && e.key.toLowerCase() === 'v') { if (doc.canPaste) { e.preventDefault(); doc.checkpoint(); doc.paste(); doc.emit() } return }
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); doc.checkpoint(); doc.duplicate(); doc.emit(); return }
@@ -1098,7 +1098,7 @@ export class Editor {
       const c = this.cursorSnapped()
       const r = this.poly.length === 2 ? arcFitted(this.poly[0]!, this.poly[1]!, c) : null
       path(r ? r.shape.pts : [...this.poly, c], false); ctx.stroke()
-      if (r) this.onStatus(`Raggio ${r.radius.toFixed(2)}  Angolo ${Math.abs(r.sweepDeg).toFixed(1)}°`)
+      if (r) this.onStatus(`Radius ${r.radius.toFixed(2)}  Angle ${Math.abs(r.sweepDeg).toFixed(1)}°`)
     }
     if (this.tool === 'polyline' && this.poly.length) {
       path([...this.poly, this.cursorSnapped()], false); ctx.stroke()
@@ -1178,7 +1178,7 @@ export class Editor {
     if (c.x > T) { ctx.moveTo(c.x + 0.5, 0); ctx.lineTo(c.x + 0.5, T) }
     if (c.y > T) { ctx.moveTo(0, c.y + 0.5); ctx.lineTo(T, c.y + 0.5) }
     ctx.stroke()
-    ctx.fillStyle = face; ctx.fillRect(w - 66, 1, 66, T - 2); ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText('millimetri', w - 6, 13)
+    ctx.fillStyle = face; ctx.fillRect(w - 66, 1, 66, T - 2); ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText('millimetres', w - 6, 13)
     ctx.restore()
   }
 

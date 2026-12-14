@@ -20,23 +20,23 @@ export interface Material {
 
 /** Typical router values (carbide tools); the order is the one shown to the user. */
 export const MATERIALS: Material[] = [
-  { id: 'softwood', name: 'Legno tenero (abete, pino)', vc: 400, fz6: 0.25, ap: 1, plunge: 0.3, kc: 20 },
-  { id: 'hardwood', name: 'Legno duro (rovere, faggio, noce)', vc: 350, fz6: 0.2, ap: 0.5, plunge: 0.3, kc: 40 },
+  { id: 'softwood', name: 'Softwood (fir, pine)', vc: 400, fz6: 0.25, ap: 1, plunge: 0.3, kc: 20 },
+  { id: 'hardwood', name: 'Hardwood (oak, beech, walnut)', vc: 350, fz6: 0.2, ap: 0.5, plunge: 0.3, kc: 40 },
   { id: 'mdf', name: 'MDF', vc: 400, fz6: 0.28, ap: 1, plunge: 0.3, kc: 35 },
-  { id: 'plywood', name: 'Compensato / multistrato', vc: 350, fz6: 0.22, ap: 0.75, plunge: 0.3, kc: 35 },
-  { id: 'acrylic', name: 'Acrilico (PMMA, plexiglas)', vc: 250, fz6: 0.15, ap: 0.5, plunge: 0.3, kc: 80 },
-  { id: 'pc', name: 'Policarbonato', vc: 250, fz6: 0.15, ap: 0.5, plunge: 0.3, kc: 90 },
-  { id: 'pvc', name: 'PVC espanso (Forex)', vc: 300, fz6: 0.2, ap: 1, plunge: 0.3, kc: 30 },
+  { id: 'plywood', name: 'Plywood', vc: 350, fz6: 0.22, ap: 0.75, plunge: 0.3, kc: 35 },
+  { id: 'acrylic', name: 'Acrylic (PMMA, Plexiglas)', vc: 250, fz6: 0.15, ap: 0.5, plunge: 0.3, kc: 80 },
+  { id: 'pc', name: 'Polycarbonate', vc: 250, fz6: 0.15, ap: 0.5, plunge: 0.3, kc: 90 },
+  { id: 'pvc', name: 'Foam PVC (Forex)', vc: 300, fz6: 0.2, ap: 1, plunge: 0.3, kc: 30 },
   { id: 'hdpe', name: 'HDPE / POM', vc: 300, fz6: 0.2, ap: 0.75, plunge: 0.3, kc: 50 },
-  { id: 'dibond', name: 'Composito alluminio (Dibond)', vc: 300, fz6: 0.1, ap: 0.5, plunge: 0.25, kc: 300 },
-  { id: 'fr4', name: 'FR4 / PCB (vetronite)', vc: 150, fz6: 0.05, ap: 0.3, plunge: 0.2, kc: 250 },
-  { id: 'alu', name: 'Alluminio', vc: 200, fz6: 0.05, ap: 0.2, plunge: 0.2, kc: 700 },
-  { id: 'brass', name: 'Ottone', vc: 150, fz6: 0.04, ap: 0.15, plunge: 0.2, kc: 1000 },
-  { id: 'foam', name: 'Schiuma (polistirene, PU)', vc: 500, fz6: 0.4, ap: 2, plunge: 0.5, kc: 5 },
+  { id: 'dibond', name: 'Aluminium composite (Dibond)', vc: 300, fz6: 0.1, ap: 0.5, plunge: 0.25, kc: 300 },
+  { id: 'fr4', name: 'FR4 / PCB (fibreglass)', vc: 150, fz6: 0.05, ap: 0.3, plunge: 0.2, kc: 250 },
+  { id: 'alu', name: 'Aluminium', vc: 200, fz6: 0.05, ap: 0.2, plunge: 0.2, kc: 700 },
+  { id: 'brass', name: 'Brass', vc: 150, fz6: 0.04, ap: 0.15, plunge: 0.2, kc: 1000 },
+  { id: 'foam', name: 'Foam (polystyrene, PU)', vc: 500, fz6: 0.4, ap: 2, plunge: 0.5, kc: 5 },
 ]
 export const materialById = (id: string | undefined) => MATERIALS.find(m => m.id === id) ?? MATERIALS[0]!
 
-export const SHAPE_LABEL: Record<ToolShape, string> = { flat: 'Piana', ball: 'Sferica', vbit: 'A V', drill: 'Punta' }
+export const SHAPE_LABEL: Record<ToolShape, string> = { flat: 'Flat', ball: 'Ball', vbit: 'V-bit', drill: 'Drill' }
 
 /** The library: every shape with the common sizes (diameter, flutes; V bits also the angle). */
 export const LIBRARY: Tool[] = [
@@ -49,16 +49,25 @@ export const LIBRARY: Tool[] = [
 ]
 
 function mkTool(shape: ToolShape, diameter: number, flutes: number, angle?: number): Tool {
-  const name = shape === 'vbit' ? `A V ${angle}° Ø${diameter}` : `${SHAPE_LABEL[shape]} Ø${diameter} ${flutes}T`
-  return { name, shape, diameter, flutes, ...(angle ? { angle } : {}), spindle: 0, feed: 0, plunge: 0 }
+  const name = shape === 'vbit' ? `V-bit ${angle}° Ø${diameter}` : `${SHAPE_LABEL[shape]} Ø${diameter} ${flutes}F`
+  return { name, shape, diameter, flutes, ...(angle ? { angle } : {}), spindle: 0, feed: 0, plunge: 0, fluteLen: fluteLength({ shape, diameter, angle }) }
+}
+
+/** Cutting length of a tool: its own `fluteLen`, else the usual one — flat/ball 3 × Ø within 4–30 mm, drill 6 × Ø within 6–40 mm, V bit the height of its cone. */
+export function fluteLength(t: Pick<Tool, 'diameter'> & Partial<Pick<Tool, 'shape' | 'angle' | 'fluteLen'>>): number {
+  if (t.fluteLen && t.fluteLen > 0) return t.fluteLen
+  const D = t.diameter
+  if (t.shape === 'vbit') return +(D / 2 / Math.tan(((t.angle ?? 60) / 2) * Math.PI / 180)).toFixed(2)
+  if (t.shape === 'drill') return Math.min(40, Math.max(6, 6 * D))
+  return Math.min(30, Math.max(4, 3 * D))
 }
 
 /** What the spindle and the machine allow. */
 export interface Machine { rpmMin: number; rpmMax: number; feedMax: number }
 export const DEFAULT_MACHINE: Machine = { rpmMin: 8000, rpmMax: 24000, feedMax: 6000 }
 
-/** `deflection`: estimated sideways bend of the tool in mm; `limited`: depth or feed were reduced to keep it small. */
-export interface CutData { spindle: number; feed: number; plunge: number; pass: number; stepover: number; deflection: number; limited: boolean }
+/** `deflection`: estimated sideways bend of the tool in mm; `limited`: depth or feed were reduced to keep it small; `xyStep`: advance per loop (mm) of the 'xy' (trochoidal) strategy, cutting with the whole flute length (0 for V bits and drills). */
+export interface CutData { spindle: number; feed: number; plunge: number; pass: number; stepover: number; deflection: number; limited: boolean; xyStep: number }
 
 /** Typical cutting length of flat and ball cutters as a multiple of the diameter: deeper cuts need a longer, bendier tool. */
 export const REACH = 3
@@ -100,7 +109,7 @@ export function cutData(t: Tool, m: Material, mc: Machine = DEFAULT_MACHINE, sti
   const L = stickout ?? defaultStickout(D)
   if (shape === 'drill') {
     const feed = Math.min(mc.feedMax, n * 0.1 * m.fz6 * D)
-    return { spindle: round(n, 100), feed: round(feed, 10), plunge: round(feed, 10), pass: round(D, 0.1), stepover: 0.4, deflection: 0, limited: false }
+    return { spindle: round(n, 100), feed: round(feed, 10), plunge: round(feed, 10), pass: round(D, 0.1), stepover: 0.4, deflection: 0, limited: false, xyStep: 0 }
   }
   let fz = m.fz6 * Math.pow(dEff / 6, 1.3)
   fz = Math.min(fz, mc.feedMax / (n * z))                          // what the machine can feed
@@ -113,9 +122,14 @@ export function cutData(t: Tool, m: Material, mc: Machine = DEFAULT_MACHINE, sti
     if (bend() > DEFLECTION_MAX) fz = Math.max(0.3 * fz, fz * DEFLECTION_MAX / bend())
   }
   const feed = n * z * fz
+  // 'xy' (trochoidal) strategy: the whole flute deep (sticking out at least that far), advancing ae per loop — with radial
+  // engagement ae the chip is fz·√(ae/D) thick, so the bend scales with √(ae/D): ae = D·(DEFLECTION_MAX / bend at full
+  // depth)², within 0.05 mm … 0.1·D (the usual step of trochoidal milling)
+  const fl = fluteLength(t), full = deflection(D, Math.max(L, fl), m.kc, fl, fz)
+  const ae = Math.min(0.1 * D, Math.max(0.05, D * Math.pow(DEFLECTION_MAX / full, 2)))
   return {
     spindle: round(n, 100), feed: round(feed, 10), plunge: round(feed * m.plunge, 10),
     pass: ap < 1 ? round(ap, 0.05) : round(ap, 0.1), stepover: shape === 'ball' ? 0.15 : 0.4,
-    deflection: bend(), limited,
+    deflection: bend(), limited, xyStep: shape === 'vbit' ? 0 : ae < 1 ? round(ae, 0.05) : round(ae, 0.1),
   }
 }

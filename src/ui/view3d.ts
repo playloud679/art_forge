@@ -75,7 +75,7 @@ function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
 }
 
 /** What the 3D view needs to draw the cutter: radius and shape (flat end mill when neither vTan, ball nor drill). */
-export interface ToolLook { r: number; vTan?: number; ball?: boolean; drill?: boolean; flutes?: number }
+export interface ToolLook { r: number; vTan?: number; ball?: boolean; drill?: boolean; flutes?: number; fluteLen?: number }
 
 /**
  * The cutter as a solid of revolution (triangle list, mm, tip at the origin, Z up) and its flute length.
@@ -84,10 +84,10 @@ export interface ToolLook { r: number; vTan?: number; ball?: boolean; drill?: bo
  */
 export function toolMesh(t: ToolLook, n = 32): { v: Float32Array; fl: number } {
   const R = t.r, D = 2 * R, prof: [number, number][] = [[0, 0]]
-  let fl = Math.min(30, Math.max(4, 3 * D))
+  let fl = t.fluteLen && t.fluteLen > 0 ? t.fluteLen : Math.min(30, Math.max(4, 3 * D))
   if (t.vTan && t.vTan > 0) { fl = R / t.vTan; prof.push([R, fl]) }
   else if (t.ball) { for (let k = 1; k <= 8; k++) { const f = (k / 8) * Math.PI / 2; prof.push([R * Math.sin(f), R - R * Math.cos(f)]) } prof.push([R, fl]) }
-  else if (t.drill) { fl = Math.min(40, Math.max(6, 6 * D)); prof.push([R, R / Math.tan(59 * Math.PI / 180)], [R, fl]) }
+  else if (t.drill) { if (!(t.fluteLen! > 0)) fl = Math.min(40, Math.max(6, 6 * D)); prof.push([R, R / Math.tan(59 * Math.PI / 180)], [R, fl]) }
   else prof.push([R, 0], [R, fl])
   const Rs = t.vTan || t.drill ? R : R <= 1.6 ? 1.5875 : R <= 3 ? 3 : R, top = fl + 25
   if (Rs !== R) prof.push([Rs, fl + 1.5 * Math.abs(Rs - R)])
@@ -116,7 +116,7 @@ export class View3D {
   /** Throws when the browser has no WebGL2. */
   constructor(private cv: HTMLCanvasElement) {
     const gl = cv.getContext('webgl2', { antialias: true })
-    if (!gl) throw new Error('Il browser non supporta WebGL2: la vista 3D non è disponibile.')
+    if (!gl) throw new Error('This browser does not support WebGL2: the 3D view is not available.')
     this.gl = gl
     this.grid = program(gl, VS_GRID, FS); this.toolP = program(gl, VS_TOOL, FS_TOOL)
     this.vao = gl.createVertexArray()!; this.ibuf = gl.createBuffer()!; this.tex = gl.createTexture()!
@@ -159,7 +159,7 @@ export class View3D {
       gl.bindVertexArray(null)
     } else { gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, st.nx + 2, st.ny + 2, gl.RED, gl.FLOAT, st.z) }
     this.tool = tool
-    const key = tool ? [tool.r, tool.vTan, tool.ball, tool.drill].join() : ''
+    const key = tool ? [tool.r, tool.vTan, tool.ball, tool.drill, tool.fluteLen].join() : ''
     if (tool && key !== this.toolKey) {   // a different cutter: rebuild its mesh
       const m = toolMesh(tool); this.toolKey = key; this.toolFl = m.fl; this.toolN = m.v.length / 3
       gl.bindBuffer(gl.ARRAY_BUFFER, this.toolBuf); gl.bufferData(gl.ARRAY_BUFFER, m.v, gl.STATIC_DRAW)

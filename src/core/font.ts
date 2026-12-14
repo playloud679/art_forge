@@ -20,16 +20,16 @@ export function parseFont(buf: ArrayBuffer): Font {
   const v = new DataView(buf)
   const u16 = (o: number) => v.getUint16(o), i16 = (o: number) => v.getInt16(o), u32 = (o: number) => v.getUint32(o)
   const tag = (o: number) => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3))
-  if (buf.byteLength < 12) throw new Error('Il file non è un font.')
+  if (buf.byteLength < 12) throw new Error('The file is not a font.')
   let base = 0
   if (tag(0) === 'ttcf') base = u32(12)
   const sig = tag(base)
-  if (sig === 'OTTO') throw new Error('Font OpenType con contorni CFF: non supportato, scegli un font TrueType (.ttf).')
-  if (u32(base) !== 0x00010000 && sig !== 'true') throw new Error('Il file non è un font TrueType.')
+  if (sig === 'OTTO') throw new Error('OpenType font with CFF outlines: not supported, choose a TrueType font (.ttf).')
+  if (u32(base) !== 0x00010000 && sig !== 'true') throw new Error('The file is not a TrueType font.')
   const tables: Record<string, number> = {}
   for (let i = 0, n = u16(base + 4); i < n; i++) { const r = base + 12 + i * 16; tables[tag(r)] = u32(r + 8) }
   for (const t of ['head', 'hhea', 'maxp', 'hmtx', 'loca', 'glyf', 'cmap']) if (tables[t] === undefined) {
-    throw new Error(t === 'glyf' ? 'Font senza contorni TrueType: non supportato, scegli un font .ttf.' : `Font incompleto (manca la tabella ${t}).`)
+    throw new Error(t === 'glyf' ? 'Font without TrueType outlines: not supported, choose a .ttf font.' : `Incomplete font (table ${t} missing).`)
   }
   const head = tables.head!, hhea = tables.hhea!, hmtx = tables.hmtx!, loca = tables.loca!, glyf = tables.glyf!
   const numGlyphs = u16(tables.maxp! + 4), longLoca = i16(head + 50) === 1, nMetrics = u16(hhea + 34)
@@ -43,7 +43,7 @@ export function parseFont(buf: ArrayBuffer): Font {
     if (f === 12 && (pid === 0 || (pid === 3 && eid === 10))) fmt12 = off
     if (f === 4 && (pid === 0 || (pid === 3 && eid === 1))) fmt4 = off
   }
-  if (fmt12 < 0 && fmt4 < 0) throw new Error('Font senza mappa dei caratteri Unicode.')
+  if (fmt12 < 0 && fmt4 < 0) throw new Error('Font without a Unicode character map.')
   const glyphIndex = (cp: number): number => {
     if (fmt12 >= 0) {
       for (let i = 0, n = u32(fmt12 + 12); i < n; i++) {

@@ -2,7 +2,7 @@
 
 **Source:** `src/core/create.ts` · **Tests:** `tests/create.test.ts`
 
-Parametric shape constructors and vector editing used by the "Crea oggetto 2D" panel.
+Parametric shape constructors and vector editing used by the "Create 2D object" panel.
 
 - `arcSteps(r, sweep)` — segment count keeping chord error < 0.01 mm (max 720).
 - Shapes: `rectangle` (radius, invert corners, angle), `circle`, `ellipse`, `polygon`, `star`, `polylineShape`.
