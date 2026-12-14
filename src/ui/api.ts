@@ -13,7 +13,7 @@ import { emptyReason, jobOf, makeToolpath, movesOf, originOf, pathLengths, sortO
 import { cutData, defaultStickout, LIBRARY, MATERIALS, materialById, type Machine } from '../core/tools'
 import type { OpParams, Page, Pt, Shape, Tool, ToolpathDef } from '../core/types'
 import { KINDS, MULTI } from '../core/file'
-import { arg, check, fail, oneOf, type Spec } from './args'
+import { arg, check, direct, fail, oneOf, type Spec } from './args'
 import { simPaths } from './paths-panel'
 import { loadMachine, resetMachine, saveMachine } from './tool-library'
 import { addPost, postFile, postNames, postTexts, removePost } from './posts'
@@ -40,6 +40,30 @@ const SPEC = {
     finishDir: DIRS, springPass: 'bool', vAngle: 'pos', vStep: 'pos', strategy: ['z', 'xy'], xyStep: 'pos',
   },
 } satisfies Record<string, Spec>
+/** Calls that take their arguments directly, not an options object: what they take and an example, for the message. */
+const DIRECT = {
+  polyline: ['an array of points', 'polyline([[0,0],[10,0]])'],
+  arc: ['three points', 'arc({x:0,y:0}, {x:20,y:0}, {x:10,y:5})'],
+  move: ['vector ids and the offsets', 'move([1, 2], 10, 0)'],
+  rotate: ['vector ids and an angle', 'rotate([1, 2], 90)'],
+  boolean: ['vector ids and an operation', "boolean([1, 2], 'union')"],
+  offset: ['vector ids and a distance', "offset([1], 3, 'out')"],
+  select: ['vector ids', 'select([1, 2])'],
+  remove: ['vector ids', 'remove([1, 2])'],
+  svg: ['the SVG text', 'svg(text)'],
+  dxf: ['the DXF text', 'dxf(text)'],
+  load: ['the project text', 'load(text)'],
+  tools: ['a tool shape', "tools('flat')"],
+  moves: ['a toolpath id', 'moves(3)'],
+  removeToolpaths: ['toolpath ids', 'removeToolpaths([3])'],
+  addPost: ['a name and the .con text', "addPost('my_post', text)"],
+  removePost: ['a post-processor name', "removePost('my_post')"],
+  gcode: ['a post-processor name, toolpath ids and options', "gcode('gcode_mm', [3], { pause: true })"],
+} as const
+/** Throw when the first argument of a DIRECT call is an options object (`polyline({ pts })`). */
+const direct1 = (fn: keyof typeof DIRECT, v: unknown) => direct(fn, v, DIRECT[fn][0], DIRECT[fn][1])
+export const API_DIRECT = DIRECT
+
 /** Every call's options, for the docs and the tests: name → [option, rule] in order ('!' = required). */
 export const API_OPTIONS = SPEC
 
@@ -111,8 +135,8 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     clear() { commit(() => { doc.shapes = []; doc.selection = []; doc.toolpaths = []; doc.tpSel = [] }) },
     shapes: (): Shape[] => copy(doc.shapes),
     /** Select the given vectors; `select([])` clears the selection. */
-    select(ids: number | number[]) { doc.selection = Array.isArray(ids) && !ids.length ? [] : idList('select', ids); doc.emit() },
-    remove(ids: number | number[]) { const l = idList('remove', ids); commit(() => doc.remove(l)) },
+    select(ids: number | number[]) { direct1('select', ids); doc.selection = Array.isArray(ids) && !ids.length ? [] : idList('select', ids); doc.emit() },
+    remove(ids: number | number[]) { direct1('remove', ids); const l = idList('remove', ids); commit(() => doc.remove(l)) },
     fit: () => hooks.fit(),
     undo: () => doc.undo(),
     redo: () => doc.redo(),
@@ -132,34 +156,35 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
       const { x, y, r, ri, n, angle } = check<typeof o>('star', o, SPEC.star); return draw([star({ x, y }, r, ri, n, angle)])
     },
     polyline(pts: Pt[] | [number, number][], closed = false) {
-      arg('polyline', 'pts', pts, 'pts'); arg('polyline', 'closed', closed, 'bool')
+      direct1('polyline', pts); arg('polyline', 'pts', pts, 'pts'); arg('polyline', 'closed', closed, 'bool')
       return draw([polylineShape(pts.map(p => (Array.isArray(p) ? { x: p[0], y: p[1] } : { x: p.x, y: p.y })), closed)])
     },
     /** Arc through three points: start, end, and a point on the arc. */
     arc(s: Pt, e: Pt, m: Pt) {
+      if (s && typeof s === 'object' && !('x' in s)) direct1('arc', s)
       arg('arc', 'start', s, 'pt'); arg('arc', 'end', e, 'pt'); arg('arc', 'onArc', m, 'pt')
       const a = arcFitted(s, e, m) ?? fail('arc(): the three points are aligned.'); return draw([a.shape])
     },
-    svg(text: string) { arg('svg', 'text', text, 'str'); return draw(parseSvg(text).map(s => ({ ...s, id: newId() }))) },
-    dxf(text: string) { arg('dxf', 'text', text, 'str'); return draw(parseDxf(text).map(s => ({ ...s, id: newId() }))) },
+    svg(text: string) { direct1('svg', text); arg('svg', 'text', text, 'str'); return draw(parseSvg(text).map(s => ({ ...s, id: newId() }))) },
+    dxf(text: string) { direct1('dxf', text); arg('dxf', 'text', text, 'str'); return draw(parseDxf(text).map(s => ({ ...s, id: newId() }))) },
 
     // ---- editing ----
     move(ids: number | number[], dx: number, dy: number) {
-      const ss = byIds('move', ids); arg('move', 'dx', dx, 'num'); arg('move', 'dy', dy, 'num')
+      direct1('move', ids); const ss = byIds('move', ids); arg('move', 'dx', dx, 'num'); arg('move', 'dy', dy, 'num')
       return swap(ss.map(s => s.id), move(ss, dx, dy))
     },
     /** Rotate by `deg` (counter-clockwise) around `c`, default the centre of the vectors. */
     rotate(ids: number | number[], deg: number, c?: Pt) {
-      const ss = byIds('rotate', ids); arg('rotate', 'deg', deg, 'num'); if (c !== undefined) arg('rotate', 'c', c, 'pt')
+      direct1('rotate', ids); const ss = byIds('rotate', ids); arg('rotate', 'deg', deg, 'num'); if (c !== undefined) arg('rotate', 'c', c, 'pt')
       return swap(ss.map(s => s.id), ss.length ? rotate(ss, c ?? centerOf(bboxOf(ss)!), deg * Math.PI / 180) : [])
     },
     boolean(ids: number | number[], op: BoolOp) {
-      const ss = byIds('boolean', ids); arg('boolean', 'op', op, ['union', 'subtract', 'intersect', 'xor'])
+      direct1('boolean', ids); const ss = byIds('boolean', ids); arg('boolean', 'op', op, ['union', 'subtract', 'intersect', 'xor'])
       return swap(ss.map(s => s.id), booleanOp(ss, op))
     },
     /** New vectors at a distance from the given ones (the originals stay). */
     offset(ids: number | number[], dist: number, dir: OffsetDir = 'out', corner: OffsetCorner = 'round') {
-      const ss = byIds('offset', ids); arg('offset', 'dist', dist, 'pos')
+      direct1('offset', ids); const ss = byIds('offset', ids); arg('offset', 'dist', dist, 'pos')
       arg('offset', 'dir', dir, ['in', 'out', 'both']); arg('offset', 'corner', corner, ['round', 'chamfer', 'sharp'])
       return draw(offsetVectors(ss, dist, dir, corner))
     },
@@ -167,7 +192,7 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     // ---- tools and cutting data ----
     materials: () => MATERIALS.map(m => ({ id: m.id, name: m.name })),
     tools(shape?: Tool['shape']) {
-      if (shape !== undefined) arg('tools', 'shape', shape, SHAPES)
+      direct1('tools', shape); if (shape !== undefined) arg('tools', 'shape', shape, SHAPES)
       return LIBRARY.filter(t => !shape || t.shape === shape).map(t => t.name)
     },
     /** Cutting data for a library tool in a material (default: the page's). */
@@ -218,9 +243,9 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     },
     toolpaths: () => doc.toolpaths.map(summary),
     /** The moves of one toolpath, in ArtForge coordinates. */
-    moves(id: number) { arg('moves', 'id', id, 'int0'); return copy(movesOf(byTpIds('moves', id)[0]!)) },
+    moves(id: number) { direct1('moves', id); arg('moves', 'id', id, 'int0'); return copy(movesOf(byTpIds('moves', id)[0]!)) },
     /** Remove the given toolpaths; called with no argument at all, every toolpath. */
-    removeToolpaths(...a: [ids?: number | number[]]) { const l = tpIds('removeToolpaths', a, 0).map(t => t.id); commit(() => doc.removeToolpaths(l)) },
+    removeToolpaths(...a: [ids?: number | number[]]) { direct1('removeToolpaths', a[0]); const l = tpIds('removeToolpaths', a, 0).map(t => t.id); commit(() => doc.removeToolpaths(l)) },
     /** Reorder all toolpaths for machining (`sortOps`: holes, areas, inside contours, outlines last; grouped by tool). */
     optimize() { commit(() => { doc.toolpaths = sortOps(doc.toolpaths) }); return doc.toolpaths.map(summary) },
 
@@ -228,12 +253,12 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     posts: () => postNames().map(n => n.replace(/\.con$/i, '')),
     /** Import an ArtCAM post-processor (.con text) under `name`, kept in this browser; returns its name for gcode(). */
     addPost(name: string, text: string) {
-      arg('addPost', 'name', name, 'str'); arg('addPost', 'text', text, 'str')
+      direct1('addPost', name); arg('addPost', 'name', name, 'str'); arg('addPost', 'text', text, 'str')
       if (!name.trim()) fail('addPost(): "name" must not be empty.')
       try { return addPost(name, text).name.replace(/\.con$/i, '') } catch (e) { return fail('addPost(): ' + (e as Error).message) }
     },
     /** Remove an imported post-processor; false for a bundled one (it stays), throws for an unknown name. */
-    removePost(name: string) { arg('removePost', 'name', name, 'str'); return removePost(findPost('removePost', name)) },
+    removePost(name: string) { direct1('removePost', name); arg('removePost', 'name', name, 'str'); return removePost(findPost('removePost', name)) },
     /**
      * G-code of the given toolpaths (default all, in list order) through a post-processor (name from posts()), chained in
      * one program. `pause`: stop for a manual tool change (M5, M0, M3) at every change of tool; G-code posts without a
@@ -242,6 +267,7 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
      */
     gcode(...a: [post?: string, ids?: number | number[], opts?: { pause?: boolean; dwell?: number; parkZ?: number }]) {
       const [post, ids, opts = {}] = a
+      direct1('gcode', post)
       // ids: absent, or undefined to reach the options (gcode(undefined, undefined, { pause: true })) = every toolpath, in
       // list order: G-code only reads the document; null or [] is refused
       const file = findPost('gcode', post), defs = a.length > 1 && ids !== undefined ? byTpIds('gcode', ids) : doc.toolpaths
@@ -252,7 +278,7 @@ export function mountApi(doc: Doc, hooks: { afterPage: () => void; fit: () => vo
     /** The project as .afg text, and back. */
     save: () => doc.toFileText(),
     load(text: string) {
-      arg('load', 'text', text, 'str')
+      direct1('load', text); arg('load', 'text', text, 'str')
       try { doc.loadFileText(text) } catch (e) { fail('load(): ' + (e as Error).message) }
       hooks.afterPage(); hooks.fit()
     },

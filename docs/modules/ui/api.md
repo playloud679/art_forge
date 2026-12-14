@@ -100,6 +100,7 @@ Missing cutting data comes from `core/tools.cutData` with the tool sticking out 
 
 `ui/args` checks every argument against a small table per call (`API_OPTIONS` in `api.ts`) before the document changes. An error names the call, the option and the value received:
 
+- an options object given to a call that takes its arguments directly (`API_DIRECT`: `polyline`, `arc`, `move`, `rotate`, `boolean`, `offset`, `select`, `remove`, `svg`, `dxf`, `load`, `tools`, `moves`, `removeToolpaths`, `addPost`, `removePost`, `gcode`): `polyline() takes an array of points, e.g. polyline([[0,0],[10,0]]), not an options object`;
 - an option the call does not take: the message lists the valid ones and suggests the nearest when the slip is obvious (one or two letters off, or one name the start of the other);
 - a required option missing: named;
 - numbers must be finite (no `NaN`, no `Infinity`), and > 0 or >= 0 where the table says so (radii, widths, depths, diameters);
@@ -110,6 +111,7 @@ A call that fails leaves the document as it was: no vector, no toolpath, no chan
 
 ```js
 artforge.circle({ cx: 50, cy: 50, r: 15 })  // throws: artforge: unknown option "cx" for circle(); valid: x, y, r. Did you mean "x"?
+artforge.polyline({ pts: [[0, 0], [10, 0]] })  // throws: artforge: polyline() takes an array of points, e.g. polyline([[0,0],[10,0]]), not an options object.
 artforge.circle({ x: 50, y: 50 })  // throws: artforge: missing required option "r" for circle().
 artforge.rect({ x: 0, y: 0, w: NaN, h: 10 })  // throws: artforge: rect(): "w" must be a number > 0, got NaN.
 artforge.toolpath({ kind: 'pocket', tool: 'Flat Ø6 2F', depth: 8 })  // throws: artforge: missing required option "shapes" for toolpath().

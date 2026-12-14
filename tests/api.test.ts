@@ -7,7 +7,7 @@ const store = new Map<string, string>()
 vi.stubGlobal('window', {})
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) })
 const { Doc } = await import('../src/core/doc')
-const { API_OPTIONS, mountApi } = await import('../src/ui/api')
+const { API_DIRECT, API_OPTIONS, mountApi } = await import('../src/ui/api')
 const { nearest } = await import('../src/ui/args')
 
 let doc: InstanceType<typeof Doc>, af: ReturnType<typeof mountApi>
@@ -199,4 +199,23 @@ test('every call that takes vector ids refuses undefined, null and [] instead of
   for (const v of [null, []]) expect(err(() => af.gcode('gcode_mm', v as never))).toMatch(/^artforge: gcode\(\): "ids" was passed but is/)
   expect(af.gcode('gcode_mm', undefined, { dwell: 0 })).toMatch(/^G21/)          // undefined only to reach the options: all
   af.removeToolpaths(); expect(doc.toolpaths).toEqual([])
+})
+
+test('calls that take their arguments directly say so when given an options object', () => {
+  expect(err(() => af.polyline({ pts: [[0, 0], [10, 0]] } as never))).toBe('artforge: polyline() takes an array of points, e.g. polyline([[0,0],[10,0]]), not an options object.')
+  expect(err(() => af.arc({ start: { x: 0, y: 0 } } as never, { x: 1, y: 0 }, { x: 0.5, y: 0.5 }))).toMatch(/^artforge: arc\(\) takes three points, e\.g\. arc\(/)
+  const [a] = af.rect({ x: 0, y: 0, w: 20, h: 10 })
+  expect(err(() => af.move({ ids: [a], dx: 5, dy: 0 } as never, 0, 0))).toBe('artforge: move() takes vector ids and the offsets, e.g. move([1, 2], 10, 0), not an options object.')
+  const before = JSON.stringify([doc.shapes, doc.toolpaths, doc.selection])
+  for (const fn of Object.keys(API_DIRECT) as (keyof typeof API_DIRECT)[]) {
+    const f = af[fn] as unknown as (o: object) => unknown
+    expect(err(() => f({ opts: 1 })), fn).toBe(`artforge: ${fn}() takes ${API_DIRECT[fn][0]}, e.g. ${API_DIRECT[fn][1]}, not an options object.`)
+  }
+  expect(JSON.stringify([doc.shapes, doc.toolpaths, doc.selection])).toBe(before)
+  // a point is still a point, and cutData still takes a tool object
+  expect(af.arc({ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 10, y: 5 })).toHaveLength(1)
+  expect(af.cutData({ name: 'mine', diameter: 6 } as never).spindle).toBeGreaterThan(0)
+  // every call of the API is either an options call (API_OPTIONS), a direct one (API_DIRECT) or takes nothing / a string / a tool
+  const others = ['version', 'page', 'clear', 'shapes', 'fit', 'undo', 'redo', 'rect', 'circle', 'ellipse', 'polygon', 'star', 'materials', 'cutData', 'machine', 'toolpath', 'toolpaths', 'optimize', 'posts', 'save']
+  for (const k of Object.keys(af)) expect([...Object.keys(API_DIRECT), ...others], k).toContain(k)
 })

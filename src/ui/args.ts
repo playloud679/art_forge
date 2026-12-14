@@ -86,6 +86,14 @@ export function oneOf(fn: string, name: string, got: unknown, names: readonly st
 }
 
 /**
+ * Refuse an options object given to a call that takes its arguments directly: `polyline({ pts })` → "polyline() takes an
+ * array of points, e.g. polyline([[0,0],[10,0]]), not an options object". `what` and `eg` describe the arguments.
+ */
+export function direct(fn: string, v: unknown, what: string, eg: string): void {
+  if (v !== null && typeof v === 'object' && !Array.isArray(v)) fail(`${call(fn)} takes ${what}, e.g. ${eg}, not an options object.`)
+}
+
+/**
  * Check the options object `o` of `fn()` against `spec`: no unknown names (with a "did you mean"), every required one
  * present, every value following its rule. Absent or undefined options are skipped. Returns `o`, typed.
  */

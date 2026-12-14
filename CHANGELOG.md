@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-15
+
+### Fixed
+
+- A call that takes its arguments directly, given an options object, now says so: `polyline({ pts: [...] })` answered `"pts" must be an array of at least 2 points`, about the very key that was passed; now `polyline() takes an array of points, e.g. polyline([[0,0],[10,0]]), not an options object.` The same for every such call (`arc`, `move`, `rotate`, `boolean`, `offset`, `select`, `remove`, `svg`, `dxf`, `load`, `tools`, `moves`, `removeToolpaths`, `addPost`, `removePost`, `gcode`), each with its own example.
+
 ## [0.26.0] - 2026-12-15
 
 ### Changed — breaking
