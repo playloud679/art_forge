@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The scripting API `window.artforge` is presented as a tool for tests (Playwright), automation and agents, not for end users: a notice at the top of the README section and of `docs/modules/ui/api.md` says it may change without notice during the alpha, including in incompatible ways. The user manual keeps one line with the link.
 
+## [0.26.2] - 2026-12-18
+
+### Fixed
+
+- Text panel: «Insert text» with no font chosen, in a browser without access to the computer's fonts (Safari, Firefox), told you to choose «System», a button that is hidden there. It now says to «Open…» a .ttf file and why.
+
 ## [0.26.1] - 2026-12-15
 
 ### Fixed

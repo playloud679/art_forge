@@ -51,7 +51,9 @@ export function mountTextPanel(doc: Doc) {
   $('tins').addEventListener('click', async () => {
     const text = $<HTMLTextAreaElement>('ttext').value
     if (!text.trim()) return say('Type the text to insert')
-    if (!sel.value && !(w.queryLocalFonts && await loadSystem())) return say('Choose a font: «System» or «Open…» a .ttf file')
+    // name only the buttons on screen: «System» is hidden where the browser has no Local Font Access
+    if (!sel.value && !(w.queryLocalFonts && await loadSystem()))
+      return say(w.queryLocalFonts ? 'Choose a font: «System» or «Open…» a .ttf file' : 'Choose a font: «Open…» a .ttf file (this browser gives no access to the computer’s fonts)')
     const entry = fonts.get(sel.value); if (!entry) return
     try { entry.font ??= parseFont(await entry.load()) }
     catch (e) { return say(`${sel.selectedOptions[0]?.textContent}: ${(e as Error).message}`) }
