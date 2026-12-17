@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The scripting API `window.artforge` is presented as a tool for tests (Playwright), automation and agents, not for end users: a notice at the top of the README section and of `docs/modules/ui/api.md` says it may change without notice during the alpha, including in incompatible ways. The user manual keeps one line with the link.
 
+## [0.27.0] - 2026-12-18
+
+### Added
+
+- Built-in font *Sans (built-in)* in the Text panel, selected from the start: text can be inserted in every browser without opening a file. Firefox and Safari give no access to the computer's fonts, so before this, «Insert text» did nothing there until a `.ttf` was opened. It is a Latin subset (17 kB) of Liberation Sans 2.1.5, renamed «art_forge Sans» as the SIL OFL 1.1 requires; licence in `src/assets/fonts/OFL.txt`. The page grows by 23 kB.
+
+### Changed
+
+- The font list no longer starts with «— no font —», and «System» adds the computer's fonts to the list without changing the font in use.
+
 ## [0.26.2] - 2026-12-18
 
 ### Fixed

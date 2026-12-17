@@ -79,3 +79,16 @@ describe('parseFont refuses what it cannot read', () => {
     catch (e) { expect((e as Error).message).toMatch(/CFF|TrueType/) }                  // or a clear refusal if its outlines are CFF
   })
 })
+
+describe('the built-in font (src/assets/fonts/sans.ttf)', () => {
+  const buf = readFileSync(new URL('../src/assets/fonts/sans.ttf', import.meta.url))
+  const font = parseFont(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
+  it('is a TrueType font with Latin letters, accents and the euro', () => {
+    for (const ch of 'AZaz09àèéìòùÀÉçñß€–’…') expect(font.glyphIndex(ch.codePointAt(0)!), ch).toBeGreaterThan(0)
+  })
+  it('makes closed vectors of the right capital height', () => {
+    const b = bboxOf(textShapes(font, 'H', { height: 25 }))!
+    expect(b.y1 - b.y0).toBeCloseTo(25, 1)
+    expect(textShapes(font, 'pippo', { height: 10 }).length).toBe(10)                // p ×3, i and o: 2 contours each
+  })
+})

@@ -3,6 +3,9 @@ import type { Doc } from '../core/doc'
 import { parseFont, textShapes, type Font } from '../core/font'
 import { bboxOf } from '../core/ops'
 import type { Editor } from './editor'
+// Built-in font, so text works in every browser without a file: a Latin subset of Liberation Sans 2.1.5,
+// renamed (SIL OFL 1.1, src/assets/fonts/OFL.txt; how it is made: docs/modules/ui/text-panel.md).
+import sansUrl from '../assets/fonts/sans.ttf?inline'
 
 // Local Font Access API (Chrome / Edge): the computer's installed fonts, after the user allows it.
 interface LocalFont { family: string; fullName: string; postscriptName: string; style: string; blob(): Promise<Blob> }
@@ -33,11 +36,12 @@ export function mountTextPanel(doc: Doc) {
     for (const f of list) { const cur = byFamily.get(f.family); if (!cur || /^(regular|normal|roman|book)$/i.test(f.style)) byFamily.set(f.family, f) }
     const fams = [...byFamily.values()].sort((a, b) => a.family.localeCompare(b.family))
     for (const f of fams) addOption('sys:' + f.postscriptName, f.family, async () => (await f.blob()).arrayBuffer())
-    if (!sel.value) sel.value = [...fonts.keys()].find(k => /^sys:Arial/i.test(k)) ?? (fams[0] ? 'sys:' + fams[0].postscriptName : '')
-    say(`${fams.length} computer fonts. .otf fonts with CFF outlines are not supported.`)
+    say(`${fams.length} computer fonts added to the list. .otf fonts with CFF outlines are not supported.`)
     return fams.length > 0
   }
 
+  // a data: URL → bytes, without fetch (works from file:// too)
+  addOption('builtin:sans', 'Sans (built-in)', async () => Uint8Array.from(atob(sansUrl.slice(sansUrl.indexOf(',') + 1)), c => c.charCodeAt(0)).buffer, true)
   $('tsys').hidden = !w.queryLocalFonts
   $('tsys').addEventListener('click', () => { loadSystem() })
   $('topen').addEventListener('click', () => file.click())
@@ -51,9 +55,6 @@ export function mountTextPanel(doc: Doc) {
   $('tins').addEventListener('click', async () => {
     const text = $<HTMLTextAreaElement>('ttext').value
     if (!text.trim()) return say('Type the text to insert')
-    // name only the buttons on screen: «System» is hidden where the browser has no Local Font Access
-    if (!sel.value && !(w.queryLocalFonts && await loadSystem()))
-      return say(w.queryLocalFonts ? 'Choose a font: «System» or «Open…» a .ttf file' : 'Choose a font: «Open…» a .ttf file (this browser gives no access to the computer’s fonts)')
     const entry = fonts.get(sel.value); if (!entry) return
     try { entry.font ??= parseFont(await entry.load()) }
     catch (e) { return say(`${sel.selectedOptions[0]?.textContent}: ${(e as Error).message}`) }
