@@ -6,6 +6,6 @@
 
 Stepwise insertion (`placeStart`/`placeRecalc`): the first click goes through `placementPoint` (object snaps, else the insertion grid); every following measure reads the cursor through `snapPoint`, and when it lands on an object point the measure is taken exactly, without step rounding or the soft 90° angle snap, so the shape passes through that point.
 
-Collaborators plug in through `OpApi` (fillet/chamfer/offset preview and apply) and `PlaceApi` (stepwise insertion from the create panel). Colours come from CSS variables in `index.html`.
+Panel previews: `preview` (dashed) and `previewDims`; `solidPreview` — when it is the same array as `preview`, the preview is drawn with a solid line (used by `ui/text-panel`). Collaborators plug in through `OpApi` (fillet/chamfer/offset preview and apply) and `PlaceApi` (stepwise insertion from the create panel). Colours come from CSS variables in `index.html`.
 
 **Depends on:** `core/doc`, `core/ops`, `core/create`, `core/faces`, `core/entry`, `core/dims`, `ui/entry`.

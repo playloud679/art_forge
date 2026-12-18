@@ -90,6 +90,8 @@ export class Editor {
   starRatio = 0.45
   cornerRadius = 0
   preview: Shape[] = []
+  /** The preview is drawn solid when it is this very array (the text panel's, to judge the lettering); any other preview stays dashed. */
+  solidPreview: Shape[] | null = null
   previewDims: Dim[] = []
   showDims = true
   private created: { ids: number[]; sig: string; dims: Dim[] } | null = null
@@ -1049,7 +1051,7 @@ export class Editor {
       ctx.restore()
     }
     if (this.preview.length) {
-      ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = prev; ctx.lineWidth = 1.6
+      ctx.save(); ctx.setLineDash(this.preview === this.solidPreview ? [] : [6, 4]); ctx.strokeStyle = prev; ctx.lineWidth = 1.6
       for (const s of this.preview) { path(s.pts, s.closed); ctx.stroke() }
       ctx.restore()
     }

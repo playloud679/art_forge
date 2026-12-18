@@ -17,7 +17,7 @@ const w = window as unknown as { queryLocalFonts?: () => Promise<LocalFont[]> }
 
 /**
  * The «Text» section: text typed by the user turned into closed vectors with a TrueType font.
- * While the section is shown, the text is previewed dashed on the page and follows every field as it changes;
+ * While the section is shown, the text is previewed on the page with a solid line and follows every field as it changes;
  * «Insert text» adds exactly what is previewed. `show(on)` is called by the shell when the section opens or closes.
  */
 export function mountTextPanel(doc: Doc, ed: Editor) {
@@ -72,12 +72,12 @@ export function mountTextPanel(doc: Doc, ed: Editor) {
   }
   const size = (s: Shape[]) => { const b = bboxOf(s)!; return `${(b.x1 - b.x0).toFixed(1)} × ${(b.y1 - b.y0).toFixed(1)} mm` }
 
-  /** Redraw the dashed preview; a slower, older build (a font still loading) never overwrites a newer one. */
+  /** Redraw the preview; a slower, older build (a font still loading) never overwrites a newer one. */
   async function refresh() {
     if (!shown) return
     const n = ++seq, r = await build()
     if (n !== seq || !shown) return
-    ed.preview = typeof r === 'string' ? [] : r; ed.previewDims = []; ed.render()
+    ed.preview = ed.solidPreview = typeof r === 'string' ? [] : r; ed.previewDims = []; ed.render()   // solid: dashes hide the lettering
     say(typeof r === 'string' ? r : `Preview: ${size(r)}`)
   }
   for (const id of ['ttext', 'th', 'tsp', 'tx', 'ty']) $(id).addEventListener('input', refresh)

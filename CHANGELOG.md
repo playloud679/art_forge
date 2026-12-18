@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The scripting API `window.artforge` is presented as a tool for tests (Playwright), automation and agents, not for end users: a notice at the top of the README section and of `docs/modules/ui/api.md` says it may change without notice during the alpha, including in incompatible ways. The user manual keeps one line with the link.
 
+## [0.30.1] - 2026-12-18
+
+### Changed
+
+- Text panel: the preview is drawn with a solid line instead of a dashed one, so the shape of the letters can be judged before inserting. Every other preview stays dashed.
+
 ## [0.30.0] - 2026-12-18
 
 ### Changed
