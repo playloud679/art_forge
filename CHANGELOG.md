@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The scripting API `window.artforge` is presented as a tool for tests (Playwright), automation and agents, not for end users: a notice at the top of the README section and of `docs/modules/ui/api.md` says it may change without notice during the alpha, including in incompatible ways. The user manual keeps one line with the link.
 
+## [0.31.0] - 2026-12-18
+
+### Added
+
+- Text panel: anchor point and «Place on page». X/Y now place one of 9 points of the text box (corners, side midpoints, centre; centre by default, as before). «Place on page» makes the text follow the cursor with its anchor snapping to ends, midpoints, centres and intersections of the drawing; a click fixes X/Y, Esc puts it back.
+- Editor: `pickPoint` takes optional `move` and `cancel` callbacks (the snapped point under the cursor before the click; the end of the pick without a point).
+
 ## [0.30.1] - 2026-12-18
 
 ### Changed

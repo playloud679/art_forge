@@ -84,6 +84,8 @@ export class Editor {
   moveCopies = 0
   /** One-shot point pick (e.g. the centre of a circular array): the next click, snapped, goes to this callback. */
   private pick: ((p: Pt) => void) | null = null
+  private pickMove: ((p: Pt) => void) | null = null
+  private pickCancel: (() => void) | null = null
   private focusNext = false
   polySides = 6
   starPoints = 5
@@ -279,12 +281,19 @@ export class Editor {
     input.focus({ preventScroll: true }); input.select()
   }
 
-  /** Ask the user to click a point (object snaps on); Esc cancels. */
-  pickPoint(msg: string, cb: (p: Pt) => void) {
-    this.setTool('select'); this.pick = cb; this.cv.style.cursor = 'crosshair'; this.onStatus(msg)
+  /**
+   * Ask the user to click a point (object snaps on); Esc cancels. `move` gets the snapped point under the cursor
+   * before the click (e.g. to drag a preview along), `cancel` is told when Esc, or a change of tool, ends the pick.
+   */
+  pickPoint(msg: string, cb: (p: Pt) => void, move?: (p: Pt) => void, cancel?: () => void) {
+    this.setTool('select'); this.pick = cb; this.pickMove = move ?? null; this.pickCancel = cancel ?? null; this.cv.style.cursor = 'crosshair'; this.onStatus(msg)
+  }
+  /** End a pick without a point. */
+  private pickEnd() {
+    const c = this.pickCancel; this.pick = this.pickMove = this.pickCancel = null; c?.()
   }
   setTool(t: Tool) {
-    this.pick = null
+    if (this.pick) this.pickEnd()
     this.tool = t; this.place = null; this.poly = []; this.drag = null; this.marker = null; this.selNode = null; this.resetEntry()
     this.cv.style.cursor = t === 'select' || t === 'node' ? '' : 'crosshair'      // creation tools use the crosshair pointer
     this.onTool(t); this.render()
@@ -375,7 +384,7 @@ export class Editor {
    * With the select tool already active and nothing in progress it clears the selection.
    */
   private escape() {
-    if (this.pick) { this.pick = null; this.cv.style.cursor = ''; this.marker = null; this.onStatus(''); this.render(); return }
+    if (this.pick) { this.pickEnd(); this.cv.style.cursor = ''; this.marker = null; this.onStatus(''); this.render(); return }
     if (this.areaPick) { this.areaPick = null; this.onAreaExit(); this.onStatus(''); this.render(); return }
     const wasSelect = this.tool === 'select'
     if (this.place) { this.placeApi?.hover(null); this.onStatus('') }
@@ -640,7 +649,7 @@ export class Editor {
     }
     if (e.button === 1 || e.button === 2 || this.space) { this.drag = { m: 'pan', sx: e.clientX, sy: e.clientY, ox: this.ox, oy: this.oy }; return }
     if (this.pick && e.button === 0) {
-      const cb = this.pick; this.pick = null; this.cv.style.cursor = ''; this.onStatus('')
+      const cb = this.pick; this.pick = this.pickMove = this.pickCancel = null; this.cv.style.cursor = ''; this.onStatus('')
       cb(this.snapPoint(raw)); this.marker = null; this.render(); return
     }
     const t = this.tool
@@ -737,7 +746,7 @@ export class Editor {
     this.cursor = raw; this.lastShift = e.shiftKey
     const d = this.drag, doc = this.doc
     if (this.areaPick && !d) { this.render(); return }
-    if (this.pick && !d) { this.snapPoint(raw); this.status(); this.render(); return }
+    if (this.pick && !d) { const p = this.snapPoint(raw); this.pickMove?.(p); this.status(); this.render(); return }
     if (!d && OP_TOOLS.has(this.tool)) { this.opHover = this.opHit(raw); this.opApi?.preview(this.tool as OpTool, this.opHover); this.render(); return }
     if (!d && this.place) { this.placeRecalc(); this.render(); return }
     if (!d && (this.tool === 'polyline' || this.tool === 'arc') && !this.poly.length) {

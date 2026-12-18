@@ -52,40 +52,46 @@ export function mountTextPanel(doc: Doc, ed: Editor) {
   const num = (id: string) => parseFloat($<HTMLInputElement>(id).value)
   let shown = false, seq = 0
 
-  /** The text as the fields describe it, placed with its centre at X, Y; or the reason there is nothing to show. */
-  async function build(): Promise<Shape[] | string> {
+  /** The text as the fields describe it, its anchor (a point of its box) at X, Y — or at `at`; or the reason there is nothing to show. */
+  async function build(at?: { x: number; y: number }): Promise<Shape[] | string> {
     const text = $<HTMLTextAreaElement>('ttext').value
     if (!text.trim()) return 'Type the text to insert'
     const entry = fontOf(sel.value); if (!entry) return 'Choose a font'
     if (!entry.font && sel.value.startsWith('gf:')) say(`Downloading ${sel.selectedOptions[0]?.textContent}…`)
     try { entry.font ??= parseFont(await entry.load()) }
     catch (e) { return `${sel.selectedOptions[0]?.textContent}: ${(e as Error).message}` }
-    const h = num('th'), x = num('tx'), y = num('ty')
+    const h = num('th'), x = at?.x ?? num('tx'), y = at?.y ?? num('ty')
     if (!(h > 0)) return 'The height must be positive'
-    if (!isFinite(x) || !isFinite(y)) return 'Give the centre X and Y'
+    if (!isFinite(x) || !isFinite(y)) return 'Give the anchor X and Y'
     const shapes = textShapes(entry.font, text, { height: h, spacing: num('tsp') || 0, align: $<HTMLSelectElement>('talign').value as 'left' | 'center' | 'right' })
     const b = bboxOf(shapes)
     if (!b) return 'None of these characters is in the chosen font'
-    const dx = x - (b.x0 + b.x1) / 2, dy = y - (b.y0 + b.y1) / 2
+    const [ax, ay] = $<HTMLSelectElement>('tanchor').value.split(',').map(Number) as [number, number]   // 0..1 across the box
+    const dx = x - (b.x0 + ax * (b.x1 - b.x0)), dy = y - (b.y0 + ay * (b.y1 - b.y0))
     for (const s of shapes) s.pts = s.pts.map(q => ({ x: q.x + dx, y: q.y + dy }))
     return shapes
   }
   const size = (s: Shape[]) => { const b = bboxOf(s)!; return `${(b.x1 - b.x0).toFixed(1)} × ${(b.y1 - b.y0).toFixed(1)} mm` }
 
   /** Redraw the preview; a slower, older build (a font still loading) never overwrites a newer one. */
-  async function refresh() {
+  async function refresh(at?: { x: number; y: number }) {
     if (!shown) return
-    const n = ++seq, r = await build()
+    const n = ++seq, r = await build(at)
     if (n !== seq || !shown) return
     ed.preview = ed.solidPreview = typeof r === 'string' ? [] : r; ed.previewDims = []; ed.render()   // solid: dashes hide the lettering
     say(typeof r === 'string' ? r : `Preview: ${size(r)}`)
   }
-  for (const id of ['ttext', 'th', 'tsp', 'tx', 'ty']) $(id).addEventListener('input', refresh)
-  $('talign').addEventListener('change', refresh)
+  for (const id of ['ttext', 'th', 'tsp', 'tx', 'ty']) $(id).addEventListener('input', () => refresh())
+  for (const id of ['talign', 'tanchor']) $(id).addEventListener('change', () => refresh())
+  // «Place on page»: the preview follows the snapped cursor, a click writes X, Y
+  $('tpick').addEventListener('click', () => ed.pickPoint('Text: click where its anchor goes (snaps to ends, midpoints, centres, intersections); Esc cancels',
+    p => { $<HTMLInputElement>('tx').value = String(+p.x.toFixed(3)); $<HTMLInputElement>('ty').value = String(+p.y.toFixed(3)); refresh() },
+    p => { refresh(p) },
+    () => { refresh() }))
   // the font list is a list box: arrow keys move through it and the preview follows; a short pause before
   // the refresh, so running past fonts does not download each of them
   let fontTimer = 0
-  for (const ev of ['input', 'change']) sel.addEventListener(ev, () => { clearTimeout(fontTimer); fontTimer = window.setTimeout(refresh, 200) })
+  for (const ev of ['input', 'change']) sel.addEventListener(ev, () => { clearTimeout(fontTimer); fontTimer = window.setTimeout(() => refresh(), 200) })
 
   /** Installed fonts, one per family (its regular style when there is one). */
   async function loadSystem(): Promise<boolean> {

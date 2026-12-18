@@ -54,7 +54,7 @@ While drawing you can type the values: Tab moves between fields, Enter confirms,
 
 - **Snap** (*Project*): to points (ends, midpoints, centres), to the grid, by a step in mm and in degrees.
 - **Create 2D object** (*Assistant*): makes an exact rectangle, circle, polygon… from typed sizes and centre. Click the drawing or type the centre, then press *Create*.
-- **Text:** type, pick a font in the list — move through it with the arrow keys and the preview follows — (the built-in *Sans*, which works in every browser and offline; about 1,900 Google Fonts families, downloaded when chosen, internet needed; the installed fonts in Chrome/Edge; or open a `.ttf`) set height, spacing, alignment and centre X/Y while the preview on the page follows every change, then insert it. Text becomes closed vectors, ready for profile, pocket or V-carve.
+- **Text:** type, pick a font in the list — move through it with the arrow keys and the preview follows — (the built-in *Sans*, which works in every browser and offline; about 1,900 Google Fonts families, downloaded when chosen, internet needed; the installed fonts in Chrome/Edge; or open a `.ttf`) set height, spacing, alignment and where it goes — X/Y of an anchor point (corner, side midpoint or centre of the text box), or «Place on page»: the text follows the cursor with its anchor snapping to ends, midpoints, centres and intersections, a click places it — while the preview on the page follows every change, then insert it. Text becomes closed vectors, ready for profile, pocket or V-carve.
 - **Edit vectors:**
   - *Fillet* and *Chamfer*: click a corner;
   - *Offset*: click inside a shape to go inward, near its edge outside to go outward;
