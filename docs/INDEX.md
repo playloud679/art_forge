@@ -35,7 +35,7 @@ Source-to-doc map (GOLDEN_STD §0). Read the module doc before the source.
 | series-panel | `series-panel.ts` | [ui/series-panel](modules/ui/series-panel.md) |
 | units | `units.ts` | [ui/units](modules/ui/units.md) |
 | tool-library | `tool-library.ts` | [ui/tool-library](modules/ui/tool-library.md) |
-| text-panel | `text-panel.ts`, `/src/assets/fonts/sans.ttf` (+ `OFL.txt`) | [ui/text-panel](modules/ui/text-panel.md) |
+| text-panel | `text-panel.ts`, `/src/assets/fonts/sans.ttf` (+ `OFL.txt`), `/src/assets/fonts/google.json`, `/scripts/google-fonts.mjs` | [ui/text-panel](modules/ui/text-panel.md) |
 | view3d | `view3d.ts` | [ui/view3d](modules/ui/view3d.md) |
 | project | `project.ts` | [ui/project](modules/ui/project.md) |
 | api | `api.ts`, `args.ts`, `posts.ts` | [ui/api](modules/ui/api.md) |

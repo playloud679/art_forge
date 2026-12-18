@@ -92,3 +92,18 @@ describe('the built-in font (src/assets/fonts/sans.ttf)', () => {
     expect(textShapes(font, 'pippo', { height: 10 }).length).toBe(10)                // p ×3, i and o: 2 contours each
   })
 })
+
+describe('the Google Fonts list (src/assets/fonts/google.json)', () => {
+  const g = JSON.parse(readFileSync(new URL('../src/assets/fonts/google.json', import.meta.url), 'utf8')) as { sha: string; cats: Record<string, [string, string][]> }
+  const all = Object.values(g.cats).flat()
+  it('is pinned to one commit and lists TrueType files by family', () => {
+    expect(g.sha).toMatch(/^[0-9a-f]{40}$/)
+    expect(all.length).toBeGreaterThan(1000)
+    for (const [name, path] of all) { expect(name).toBeTruthy(); expect(path).toMatch(/^(ofl|apache|ufl)\/[^/]+\/[^/]+\.ttf$/) }
+    expect(new Set(all.map(e => e[1])).size).toBe(all.length)
+  })
+  it('has the usual categories', () => {
+    expect(Object.keys(g.cats).sort()).toEqual(['Display', 'Handwriting', 'Monospace', 'Sans serif', 'Serif'])
+    expect(all.find(e => e[0] === 'Roboto')?.[1]).toMatch(/^ofl\/roboto\//)
+  })
+})
