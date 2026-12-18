@@ -4,6 +4,7 @@
 
 `mountTextPanel(doc, ed)` → `{ show(on) }` — the *Text* section of the Assistant tab: text (several lines), font, capital height, extra letter spacing, line alignment, centre X/Y, «Insert text». The shell (`main.ts`) calls `show(on)` when the section opens or closes.
 
+- The font list is a list box (`<select size=8>`): arrow keys, a click or typing a name's first letters move through it and the preview follows. A font change waits 200 ms before refreshing, so running past fonts with the arrows downloads only the one stopped on.
 - Live preview: while the section is shown, the text is drawn dashed on the page (`ed.preview`) and redrawn at every change of any field; the message line gives its size, the status bar W/H too. «Insert text» adds exactly the previewed shapes; closing the section clears the preview. Builds are numbered so a slow one (a system font still loading) never overwrites a newer preview. X/Y start at the page centre the first time the section opens.
 
 - Fonts: *Sans (built-in)* is in the list from the start and selected, so text works in every browser without a file (Firefox and Safari have no Local Font Access). «System» lists the computer's installed fonts with the Local Font Access API (`queryLocalFonts`, Chrome/Edge, asks permission; one entry per family, its regular style; button hidden where the API is missing); «Open…» loads a `.ttf`/`.ttc` file. System fonts are added to the list, the selection stays as it is.

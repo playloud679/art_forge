@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The scripting API `window.artforge` is presented as a tool for tests (Playwright), automation and agents, not for end users: a notice at the top of the README section and of `docs/modules/ui/api.md` says it may change without notice during the alpha, including in incompatible ways. The user manual keeps one line with the link.
 
+## [0.30.0] - 2026-12-18
+
+### Changed
+
+- Text panel: the font list is an open list (8 lines) instead of a drop-down menu: moving through it with the arrow keys, or clicking, changes the preview at once. A font is downloaded only when the selection stops on it for 200 ms. «System» and «Open…» are on the line below.
+
 ## [0.29.0] - 2026-12-18
 
 ### Added

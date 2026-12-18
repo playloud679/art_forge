@@ -81,7 +81,11 @@ export function mountTextPanel(doc: Doc, ed: Editor) {
     say(typeof r === 'string' ? r : `Preview: ${size(r)}`)
   }
   for (const id of ['ttext', 'th', 'tsp', 'tx', 'ty']) $(id).addEventListener('input', refresh)
-  for (const id of ['tfont', 'talign']) $(id).addEventListener('change', refresh)
+  $('talign').addEventListener('change', refresh)
+  // the font list is a list box: arrow keys move through it and the preview follows; a short pause before
+  // the refresh, so running past fonts does not download each of them
+  let fontTimer = 0
+  for (const ev of ['input', 'change']) sel.addEventListener(ev, () => { clearTimeout(fontTimer); fontTimer = window.setTimeout(refresh, 200) })
 
   /** Installed fonts, one per family (its regular style when there is one). */
   async function loadSystem(): Promise<boolean> {
