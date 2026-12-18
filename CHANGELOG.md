@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The scripting API `window.artforge` is presented as a tool for tests (Playwright), automation and agents, not for end users: a notice at the top of the README section and of `docs/modules/ui/api.md` says it may change without notice during the alpha, including in incompatible ways. The user manual keeps one line with the link.
 
+## [0.28.0] - 2026-12-18
+
+### Added
+
+- Text panel: live preview. While the panel is open the text is drawn dashed on the page and follows every change of text, font, height, spacing, alignment and position, with its size in the panel and in the status bar; «Insert text» adds exactly what is shown. Before, the result could only be seen after inserting it.
+- Text panel: centre X and Y fields (mm), starting at the page centre; the text was always placed at the centre of the page.
+
 ## [0.27.0] - 2026-12-18
 
 ### Added

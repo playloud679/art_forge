@@ -35,11 +35,12 @@ for (const [t, ic, title, label, gridId = 'drawgrid'] of TOOLS) {
   const g = document.createElement('button'); g.className = 'b ib'; g.innerHTML = icon(ic, 16) + `<span>${label}</span>`; g.title = title; g.dataset.tool = t
   g.addEventListener('click', () => ed.setTool(t)); $(gridId).append(g)
 }
+let onTextShow: (on: boolean) => void = () => {}
 // Testo is not a canvas tool: its buttons show the Testo section (with the cursor in the text) or hide it again
 {
   const sec = $<HTMLDetailsElement>('tsec'), ta = $<HTMLTextAreaElement>('ttext'), btns: HTMLButtonElement[] = []
   const showText = (on: boolean) => {
-    sec.hidden = !on; btns.forEach(b => b.classList.toggle('on', on))
+    sec.hidden = !on; btns.forEach(b => b.classList.toggle('on', on)); onTextShow(on)
     if (!on) return
     document.querySelector<HTMLButtonElement>('#tabs [data-t=assist]')?.click()
     sec.open = true; sec.scrollIntoView({ block: 'nearest' }); ta.focus(); ta.select()
@@ -246,7 +247,7 @@ $('exp').addEventListener('click', () => {
 })
 
 doc.onChange(syncPanel)
-syncPanel(); const createPanel = mountCreatePanel(doc, ed); mountPathsPanel(doc, ed); mountTextPanel(doc); onToolPanels = mountSeriesPanel(doc, ed).onTool; ed.fit()
+syncPanel(); const createPanel = mountCreatePanel(doc, ed); mountPathsPanel(doc, ed); onTextShow = mountTextPanel(doc, ed).show; onToolPanels = mountSeriesPanel(doc, ed).onTool; ed.fit()
 // project files (.afg): open, save, new; after a load the page size inputs and the current colour follow the document
 const pageInputs = () => {
   $<HTMLInputElement>('pgw').value = String(doc.page.w); $<HTMLInputElement>('pgh').value = String(doc.page.h); $<HTMLInputElement>('pgt').value = String(doc.page.t)
